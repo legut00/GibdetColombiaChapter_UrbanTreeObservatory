@@ -36,7 +36,9 @@ services:
       - DEBUG=1
       - SECRET_KEY=dev_secret_key
       - DATABASE_URL=postgis://postgres:postgres@db:5432/urban_tree_db
-      - ALLOWED_HOSTS=localhost,127.0.0.1
+      # .trycloudflare.com: the Cloudflare quick tunnel (profile "public").
+      - ALLOWED_HOSTS=localhost,127.0.0.1,.trycloudflare.com
+      - BEHIND_HTTPS_PROXY=1
       - STATIC_ROOT=/app/staticfiles
       - MEDIA_ROOT=/app/media
     depends_on:
@@ -67,6 +69,29 @@ services:
       - "4200:4200"
     depends_on:
       - backend
+
+  # Public frontend: optimized build served by nginx, which forwards /api/ to the backend
+  # (profile "public"). Local check: http://localhost:8080
+  frontend-public:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.public
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+    profiles:
+      - public
+
+  # Cloudflare quick tunnel: a temporary https address (*.trycloudflare.com) for the public
+  # frontend, alive while this container runs. The address is in its log.
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    command: tunnel --no-autoupdate --url http://frontend-public:80
+    depends_on:
+      - frontend-public
+    profiles:
+      - public
 
   # PgAdmin for database management (optional)
   pgadmin:

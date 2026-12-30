@@ -1,0 +1,5 @@
+# Server secrets, local backups and visitor logs: never in the repository.
+.env
+backups/
+logs/
+stats/

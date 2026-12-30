@@ -69,3 +69,7 @@ docker-compose.yml
 # Windows
 Thumbs.db
 ehthumbs.db
+
+# Never in the image: data lives in volumes
+media/
+staticfiles/

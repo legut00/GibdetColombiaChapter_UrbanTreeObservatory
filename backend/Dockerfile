@@ -27,9 +27,7 @@ RUN pip install --upgrade pip && \
 # Copy project
 COPY . .
 
-# Set environment variables for GeoDjango using the correct paths
-ENV GDAL_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu/libgdal.so.32
-ENV GEOS_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu/libgeos_c.so.1
+# GeoDjango finds GDAL and GEOS on its own (these images are x86_64 or arm64 alike).
 
 # Create directories for static and media files
 RUN mkdir -p /app/staticfiles /app/media

@@ -1,0 +1,39 @@
+# Public entry of the Observatory: https for DOMAIN (certificate from Let's Encrypt,
+# renewed by Caddy), http redirected to https, everything forwarded to the public nginx.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Access log for the visits report (deploy/stats.sh): JSON, kept on the server only,
+	# rolled at 20 MB and kept one year. Cookie and Authorization headers are blanked by
+	# Caddy; nothing goes to third parties.
+	log {
+		output file /logs/access.log {
+			roll_size 20MiB
+			roll_keep 100
+			roll_keep_for 8760h
+		}
+		format json
+	}
+
+	header {
+		Strict-Transport-Security "max-age={$HSTS_SECONDS}"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# Low profile: not indexed by search engines.
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+	}
+
+	handle /robots.txt {
+		respond "User-agent: *
+Disallow: /
+" 200
+	}
+
+	# Field photos are ~3 MB; reports upload larger files.
+	request_body {
+		max_size 100MB
+	}
+
+	reverse_proxy web:80
+}
