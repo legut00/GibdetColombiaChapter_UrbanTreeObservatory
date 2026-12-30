@@ -5,6 +5,7 @@ Codes (phytosanitary status, ...) are returned as-is so the client can label the
 """
 
 import datetime
+from collections import Counter
 
 from django.db.models import Avg, Count, Max, Q, Sum
 from django.db.models.functions import ExtractYear, TruncMonth
@@ -113,15 +114,28 @@ def _localities():
 
 
 def _functional_groups():
-    rows = (
-        BiodiversityRecord.objects.values("species__functional_group__group_id")
-        .annotate(n=Count("id"))
-        .order_by("species__functional_group__group_id")
-    )
-    return [
-        {"group": r["species__functional_group__group_id"], "count": r["n"]}
-        for r in rows
-    ]
+    """Trees per functional group of their species (Núñez-Florez et al., 2019).
+
+    Street groups (1-10) and park groups (11-18) are two classifications, so a tree whose
+    species is in both counts once in each; ``None`` counts the trees in neither.
+    """
+    counts = Counter()
+    for field in ("functional_group", "park_functional_group"):
+        rows = (
+            BiodiversityRecord.objects.filter(**{f"species__{field}__isnull": False})
+            .values(f"species__{field}__group_id")
+            .annotate(n=Count("id"))
+        )
+        for r in rows:
+            counts[r[f"species__{field}__group_id"]] += r["n"]
+    ungrouped = BiodiversityRecord.objects.filter(
+        species__functional_group__isnull=True,
+        species__park_functional_group__isnull=True,
+    ).count()
+    out = [{"group": g, "count": n} for g, n in sorted(counts.items())]
+    if ungrouped:
+        out.append({"group": None, "count": ungrouped})
+    return out
 
 
 def _temperature():

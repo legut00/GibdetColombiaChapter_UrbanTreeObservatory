@@ -86,7 +86,9 @@ class SpeciesSerializer(serializers.ModelSerializer):
         queryset=Genus.objects.all(), source="genus", write_only=True
     )
 
+    # Núñez-Florez et al. (2019): street group (1-10) and park group (11-18).
     functional_group = FunctionalGroupSerializer(read_only=True)
+    park_functional_group = FunctionalGroupSerializer(read_only=True)
 
     scientific_name = serializers.CharField(read_only=True)
     # Annotated by SpeciesViewSet (most frequent name in biodiversity records).
@@ -128,6 +130,7 @@ class SpeciesSerializer(serializers.ModelSerializer):
             "has_manual_entry",
             "recommended_planting_sites",
             "functional_group",
+            "park_functional_group",
             "origin",
             "origin_display",
             "iucn_status",

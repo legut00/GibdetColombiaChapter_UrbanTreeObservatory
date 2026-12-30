@@ -6,7 +6,7 @@ Key database constraints and model design notes:
 - Each Trait is unique by its type (Trait.type is unique), so a
   FunctionalGroup can have at most one TraitValue for each TraitType.
 - A FunctionalGroup may have zero to n TraitValue relations,
-  corresponding to the available n TraitType choices (four initially).
+  corresponding to the available n TraitType choices (four in groups 1-10, five in groups 11-18).
 - TraitValue allows partial values: min_value and max_value can be
   null independently.
 - These constraints ensure that trait values are not duplicated
@@ -62,10 +62,15 @@ class Trait(BaseModel):
     """Represents a trait that can be measured for a species group."""
 
     class TraitType(models.TextChoices):
-        CARBON_SEQUESTRATION = "CS", _("carbon sequestration (%)")
-        SHADE_IDX = "SH", _("shade index")
+        # Núñez-Florez et al. (2019): the indices are on a 0-100 scale; pubescence is a
+        # category. Groups 1-10 carry CS, SH, CY and HX (Appendix B); groups 11-18 carry
+        # BC, SH, CS, CY and PB (Appendix C).
+        CARBON_SEQUESTRATION = "CS", _("carbon sequestration index (0-100)")
+        SHADE_IDX = "SH", _("shade index (0-100)")
         CANOPY_DIAMETER = "CY", _("canopy diameter (m)")
         HEIGHT_MAX = "HX", _("maximum height (m)")
+        BIODIVERSITY_CONSERVATION = "BC", _("biodiversity conservation index (0-100)")
+        PUBESCENCE = "PB", _("pubescence (category)")
 
     type = models.CharField(
         _("trait type"),
@@ -134,7 +139,15 @@ class TraitValue(BaseModel):
 
 
 class FunctionalGroup(BaseModel):
-    """Represents a functional group of species."""
+    """A plant functional type (PFT) of Núñez-Florez et al. (2019).
+
+    The article runs two independent classifications: groups 1-10 for sidewalk
+    platforms, median strips and front yards, and groups 11-18 for parks and the
+    shores of urban streams. A species can belong to one group of each.
+    """
+
+    STREET_GROUPS = range(1, 11)
+    PARK_GROUPS = range(11, 19)
 
     group_id = models.PositiveSmallIntegerField(
         _("group id"),
@@ -228,8 +241,23 @@ class Species(BaseModel):
         FunctionalGroup,
         on_delete=models.SET_NULL,
         related_name="species",
-        verbose_name=_("functional group"),
+        verbose_name=_("functional group (streets)"),
         null=True,
+        help_text=_(
+            "Group 1-10: sidewalk platforms, median strips and front yards "
+            "(Núñez-Florez et al., 2019)"
+        ),
+    )
+    park_functional_group = models.ForeignKey(
+        FunctionalGroup,
+        on_delete=models.SET_NULL,
+        related_name="park_species",
+        verbose_name=_("functional group (parks)"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Group 11-18: parks and shores of urban streams (Núñez-Florez et al., 2019)"
+        ),
     )
     accepted_scientific_name = models.CharField(
         _("accepted scientific name"),

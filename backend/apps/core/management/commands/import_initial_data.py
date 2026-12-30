@@ -684,17 +684,24 @@ class Command(BaseCommand):
             missing = required_columns - set(df.columns)
             raise CommandError(f"Missing required columns in traits.csv: {missing}")
 
-        # Create the four traits (if they don't exist already)
-        traits = {
-            "carbon": Trait.objects.get_or_create(
-                type=Trait.TraitType.CARBON_SEQUESTRATION
-            )[0],
-            "shade": Trait.objects.get_or_create(type=Trait.TraitType.SHADE_IDX)[0],
-            "canopy": Trait.objects.get_or_create(type=Trait.TraitType.CANOPY_DIAMETER)[
-                0
-            ],
-            "height": Trait.objects.get_or_create(type=Trait.TraitType.HEIGHT_MAX)[0],
+        # Traits of Núñez-Florez et al. (2019): groups 1-10 have carbon, shade, canopy
+        # and height (Appendix B); groups 11-18 have biodiversity conservation, shade,
+        # carbon, canopy and pubescence (Appendix C). The last two columns are optional
+        # so that older copies of traits.csv still load.
+        trait_columns = {
+            Trait.TraitType.CARBON_SEQUESTRATION: "carbon_sequestration",
+            Trait.TraitType.SHADE_IDX: "shade_index",
+            Trait.TraitType.CANOPY_DIAMETER: "canopy_diameter",
+            Trait.TraitType.HEIGHT_MAX: "height_max",
+            Trait.TraitType.BIODIVERSITY_CONSERVATION: "biodiversity_conservation",
+            Trait.TraitType.PUBESCENCE: "pubescence",
         }
+        trait_columns = {
+            ty: col
+            for ty, col in trait_columns.items()
+            if f"{col}_min" in df.columns and f"{col}_max" in df.columns
+        }
+        traits = {ty: Trait.objects.get_or_create(type=ty)[0] for ty in trait_columns}
 
         # Deduplicate by pft_id: keep only the first row for each group
         fg_rows = df.drop_duplicates(subset=["pft_id"]).copy()
@@ -711,84 +718,43 @@ class Command(BaseCommand):
         # Create mapping of pft_id to FunctionalGroup objects
         fg_map = {fg.group_id: fg for fg in functional_groups}
 
-        # Create trait values (one set per group)
+        # Create trait values (one set per group); a trait with no value in a group
+        # (e.g. height in groups 11-18) is not created.
         trait_values = []
-        for row in tqdm(fg_rows.itertuples(index=False), desc="Creating trait values"):
-            # Carbon sequestration trait values
-            trait_values.append(
-                TraitValue(
-                    trait=traits["carbon"],
-                    functional_group=fg_map[row.pft_id],
-                    min_value=row.carbon_sequestration_min
-                    if pd.notna(row.carbon_sequestration_min)
-                    else None,
-                    max_value=row.carbon_sequestration_max
-                    if pd.notna(row.carbon_sequestration_max)
-                    else None,
+        for row in tqdm(fg_rows.to_dict("records"), desc="Creating trait values"):
+            for ty, col in trait_columns.items():
+                lo, hi = row[f"{col}_min"], row[f"{col}_max"]
+                if pd.isna(lo) and pd.isna(hi):
+                    continue
+                trait_values.append(
+                    TraitValue(
+                        trait=traits[ty],
+                        functional_group=fg_map[row["pft_id"]],
+                        min_value=None if pd.isna(lo) else lo,
+                        max_value=None if pd.isna(hi) else hi,
+                    )
                 )
-            )
-
-            # Shade index trait values
-            trait_values.append(
-                TraitValue(
-                    trait=traits["shade"],
-                    functional_group=fg_map[row.pft_id],
-                    min_value=row.shade_index_min
-                    if pd.notna(row.shade_index_min)
-                    else None,
-                    max_value=row.shade_index_max
-                    if pd.notna(row.shade_index_max)
-                    else None,
-                )
-            )
-
-            # Canopy diameter trait values
-            trait_values.append(
-                TraitValue(
-                    trait=traits["canopy"],
-                    functional_group=fg_map[row.pft_id],
-                    min_value=row.canopy_diameter_min
-                    if pd.notna(row.canopy_diameter_min)
-                    else None,
-                    max_value=row.canopy_diameter_max
-                    if pd.notna(row.canopy_diameter_max)
-                    else None,
-                )
-            )
-
-            # Height max trait values
-            trait_values.append(
-                TraitValue(
-                    trait=traits["height"],
-                    functional_group=fg_map[row.pft_id],
-                    min_value=row.height_max_min
-                    if pd.notna(row.height_max_min)
-                    else None,
-                    max_value=row.height_max_max
-                    if pd.notna(row.height_max_max)
-                    else None,
-                )
-            )
 
         # Bulk create all trait values
         TraitValue.objects.bulk_create(trait_values, batch_size=500)
 
-        # Update species with functional group references (all rows, not deduplicated)
-        taxonomy_to_fg = {}
+        # A species can be in one street group (1-10) and one park group (11-18): the
+        # article's two classifications (all rows, not deduplicated).
+        species_updates = {}
         for row in df.itertuples(index=False):
-            taxonomy_to_fg[row.taxonomy_id] = fg_map[row.pft_id]
+            species = self.species_by_id.get(row.taxonomy_id)
+            if species is None:
+                continue
+            if row.pft_id in FunctionalGroup.PARK_GROUPS:
+                species.park_functional_group = fg_map[row.pft_id]
+            else:
+                species.functional_group = fg_map[row.pft_id]
+            species_updates[species.pk] = species
 
-        # Batch update species with functional groups
-        species_updates = []
-        for taxonomy_id, fg in taxonomy_to_fg.items():
-            if taxonomy_id in self.species_by_id:
-                species = self.species_by_id[taxonomy_id]
-                species.functional_group = fg
-                species_updates.append(species)
-
-        # Batch update species
         Species.objects.bulk_update(
-            species_updates, ["functional_group"], batch_size=100
+            list(species_updates.values()),
+            ["functional_group", "park_functional_group"],
+            batch_size=100,
         )
 
         self.stdout.write(
@@ -1118,9 +1084,7 @@ class Command(BaseCommand):
             station = Station(
                 code=row.stationcode,
                 name=row.stationname,
-                location=station_location(
-                    row.stationcode, row.longitude, row.latitude
-                ),
+                location=station_location(row.stationcode, row.longitude, row.latitude),
                 municipality=self.ibague,
             )
             stations_batch.append(station)

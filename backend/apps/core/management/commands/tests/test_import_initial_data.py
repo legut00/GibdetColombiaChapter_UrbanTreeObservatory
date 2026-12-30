@@ -451,6 +451,52 @@ class TestImportInitialDataCommand:
                     assert "All required data files are accessible" in output
 
     @pytest.mark.django_db
+    def test_species_gets_street_and_park_groups(
+        self, ibague, setup_empty_tables, mock_data_dir
+    ):
+        """A species listed in a street group (1-10) and a park group (11-18) keeps both,
+        and groups 11-18 load their own traits (Núñez-Florez et al., 2019)."""
+        nan = float("nan")
+        pd.DataFrame(
+            {
+                "pft_id": [6, 16],
+                "carbon_sequestration_min": [27.27, 63.64],
+                "shade_index_min": [22.22, 66.67],
+                "canopy_diameter_min": [5.0, 9.0],
+                "height_max_min": [14.0, nan],
+                "biodiversity_conservation_min": [nan, 55.06],
+                "pubescence_min": [nan, 2.0],
+                "carbon_sequestration_max": [100.0, 100.0],
+                "shade_index_max": [77.4, 77.4],
+                "canopy_diameter_max": [15.0, 18.0],
+                "height_max_max": [15.0, nan],
+                "biodiversity_conservation_max": [nan, 55.06],
+                "pubescence_max": [nan, 2.0],
+                "taxonomy_id": [1, 1],
+            }
+        ).to_csv(Path(mock_data_dir) / "csv" / "traits.csv", index=False)
+        with mock.patch(
+            "apps.core.management.commands.import_initial_data.Municipality.objects.get"
+        ) as mock_get:
+            mock_get.return_value = ibague
+            call_command(
+                "import_initial_data", local_dir=mock_data_dir, stdout=StringIO()
+            )
+
+        species = Species.objects.get(pk=1)
+        assert species.functional_group.group_id == 6
+        assert species.park_functional_group.group_id == 16
+        assert Trait.objects.count() == 6
+        park_types = set(
+            TraitValue.objects.filter(functional_group__group_id=16).values_list(
+                "trait__type", flat=True
+            )
+        )
+        assert park_types == {"BC", "CS", "CY", "PB", "SH"}
+        cs = TraitValue.objects.get(functional_group__group_id=6, trait__type="CS")
+        assert (cs.min_value, cs.max_value) == (27.27, 100.0)
+
+    @pytest.mark.django_db
     def test_foreign_key_integrity(self, ibague, setup_empty_tables, mock_data_dir):
         """Test that the command verifies foreign key integrity after import."""
         with mock.patch(

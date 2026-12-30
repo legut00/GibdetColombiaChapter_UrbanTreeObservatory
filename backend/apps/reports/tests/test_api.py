@@ -329,6 +329,33 @@ class TestDashboardAPI:
         assert data["recent_records"][0]["height_m"] == 30.0
         assert data["recent_records"][0]["phytosanitary_status"] == "SI"
 
+    def test_dashboard_counts_street_and_park_groups(
+        self, api_client, neighborhood, genus
+    ):
+        """A tree whose species is in a street and a park group counts in both."""
+        from apps.biodiversity.factories import BiodiversityRecordFactory
+        from apps.taxonomy.factories import SpeciesFactory
+        from apps.taxonomy.models import FunctionalGroup
+
+        g9, g16 = (FunctionalGroup.objects.create(group_id=g) for g in (9, 16))
+        both = SpeciesFactory(
+            genus=genus, functional_group=g9, park_functional_group=g16
+        )
+        neither = SpeciesFactory(genus=genus, name="nulla")
+        neither.functional_group = None
+        neither.save()
+        for _ in range(2):
+            BiodiversityRecordFactory(neighborhood=neighborhood, species=both)
+        BiodiversityRecordFactory(neighborhood=neighborhood, species=neither)
+
+        response = api_client.get(reverse("reports:dashboard"))
+
+        assert response.data["functional_groups"] == [
+            {"group": 9, "count": 2},
+            {"group": 16, "count": 2},
+            {"group": None, "count": 1},
+        ]
+
 
 @pytest.mark.django_db
 class TestAnalyticsAPI:

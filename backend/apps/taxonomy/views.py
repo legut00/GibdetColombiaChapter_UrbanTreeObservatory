@@ -103,19 +103,26 @@ class SpeciesViewSet(viewsets.ReadOnlyModelViewSet):
     ``has_manual_entry``: whether ``manual/`` returns its sheet in the Tolima manual.
     """
 
-    queryset = Species.objects.select_related(
-        "genus__family", "functional_group"
-    ).annotate(
-        common_name=Subquery(
-            BiodiversityRecord.objects.filter(species=OuterRef("pk"))
-            .exclude(common_name__isnull=True)
-            .exclude(common_name="")
-            .values("common_name")
-            .annotate(n=Count("id"))
-            .order_by("-n", "common_name")
-            .values("common_name")[:1]
-        ),
-        has_manual_entry=Exists(ManualEntry.objects.filter(species=OuterRef("pk"))),
+    queryset = (
+        Species.objects.select_related(
+            "genus__family", "functional_group", "park_functional_group"
+        )
+        .prefetch_related(
+            "functional_group__trait_values__trait",
+            "park_functional_group__trait_values__trait",
+        )
+        .annotate(
+            common_name=Subquery(
+                BiodiversityRecord.objects.filter(species=OuterRef("pk"))
+                .exclude(common_name__isnull=True)
+                .exclude(common_name="")
+                .values("common_name")
+                .annotate(n=Count("id"))
+                .order_by("-n", "common_name")
+                .values("common_name")[:1]
+            ),
+            has_manual_entry=Exists(ManualEntry.objects.filter(species=OuterRef("pk"))),
+        )
     )
     serializer_class = SpeciesSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
@@ -134,6 +141,7 @@ class SpeciesViewSet(viewsets.ReadOnlyModelViewSet):
         "canopy_shape": ["exact"],
         "flower_color": ["exact"],
         "functional_group": ["exact"],
+        "park_functional_group": ["exact"],
     }
     ordering_fields = ["genus__name", "name", "life_form", "iucn_status", "created_at"]
     ordering = ["genus__name", "name"]
