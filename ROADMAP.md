@@ -47,7 +47,8 @@ update the database from the Reports page with a file. Next:
 
 ## 4. Interface
 
-- Mobile layout: several pages overflow on small screens.
+- Mobile layout: the shell, map, species catalog and tree inventory adapt to phones; review
+  the remaining pages (Reports, the toolbar panels of the map) on small screens.
 - Spanish translation of the backend texts (#143).
 
 ## 5. Quality and documentation

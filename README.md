@@ -18,7 +18,8 @@ downloads.
 ## Features
 
 - **Map**: comunas, barrios and individual trees by zoom level; each tree opens its census
-  sheet. A home button returns to the city view, and a location button shows where the user
+  sheet in the side panel (below the map on a phone), which folds away to give the map the
+  room; opening a tree or folding the panel leaves the map where it is. A home button returns to the city view, and a location button shows where the user
   is (GPS on a phone) among the trees around them; browsers only share the location over
   HTTPS (or on localhost). A toolbar queries trees by code, scientific or common name, comuna and barrio, and by
   an area of interest drawn on the map or loaded from a KML file; the result downloads as
@@ -27,7 +28,7 @@ downloads.
   and canopy shape, historical botanical plates from Wikimedia Commons and, where available,
   the species sheet of the Tolima arborization manual.
 - **Trees**: the inventory with filters, the full record of each tree and CSV export.
-- **Dashboard and Analytics**: trees per comuna, density, origin, health and threatened
+- **Analysis**: the census overview (former dashboard) followed by the indicators: trees per comuna, density, origin, health and threatened
   species.
 - **Tree status**: trees that no longer exist (felled, fallen...) are kept in the database
   with the date, reason and a note of the removal, and hidden from the platform.
@@ -175,7 +176,7 @@ docker compose exec backend python manage.py import_study apps/reports/studies/t
 ```
 
 Finally, estimate each tree's ecosystem services (stored carbon and intercepted rain), which
-the map, the dashboard and the tree sheets add up by barrio, comuna and city. The method and
+the map, the Analysis page and the tree sheets add up by barrio, comuna and city. The method and
 its references are in `backend/apps/reports/ecosystem.py`; the rain curves and the wood
 densities of the Global Wood Density Database (for trees without one) are in
 `backend/apps/reports/data/`, exported by the analysis notebook. Missing inputs are filled
@@ -189,6 +190,27 @@ docker compose exec backend python manage.py compute_ecosystem_services
 The species sheets of the Tolima arborization manual are optional. Their text is not in this
 repository (see [Data sources and credits](#data-sources-and-credits)); to generate and load
 them from your own copy of the PDF, follow [`scripts/README.md`](scripts/README.md).
+
+### Sharing the platform from your computer
+
+To let other people try the platform while your computer runs it, start the public
+frontend and a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)
+(no account needed):
+
+```bash
+docker compose --profile public up -d --build tunnel
+docker compose logs tunnel | grep trycloudflare.com   # the public https address
+```
+
+- The public frontend (`frontend/Dockerfile.public`) is an optimized build served by
+  nginx, which forwards `/api/` to Django: only the app and its API are reachable, not the
+  Django admin, PgAdmin or the database. Check it locally at <http://localhost:8080>.
+- The address is random and changes every time the tunnel starts. Anyone with it can view
+  the platform; changing data still needs a staff login.
+- It works while your computer is on and the containers run. Stop it with
+  `docker compose --profile public stop tunnel frontend-public`.
+- After changing the frontend, rebuild it with the same `up -d --build` command.
+- Being https, the map's "my location" button works on phones.
 
 ## Project Structure
 
@@ -216,7 +238,7 @@ Rust + WebAssembly single-page app built with [Leptos](https://book.leptos.dev/)
   - `src/i18n.rs` - Spanish / English texts
   - `src/api.rs` - HTTP client for the Django API
   - `src/interop/` - Bindings to Leaflet (map) and Chart.js (charts)
-  - `src/pages/` - One module per page: dashboard, map (and its toolbar, `map_tools/`), trees,
+  - `src/pages/` - One module per page: analysis (with the overview in `dashboard.rs`), map (and its toolbar, `map_tools/`), trees,
     species, analytics, about, reports and alerts
 
 ### Database
