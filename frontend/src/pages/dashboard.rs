@@ -1,4 +1,5 @@
-//! Dashboard page: census, taxonomy and climate figures from `GET /api/v1/reports/dashboard/`
+//! First part of the Analysis page (`analytics::Analytics`): census, taxonomy and climate
+//! figures from `GET /api/v1/reports/dashboard/`
 //! (one request, aggregated in the database).
 //!
 //! Ecosystem services (stored carbon and intercepted rain, city and per comuna) are the
@@ -161,7 +162,7 @@ fn month_label(l: Lang, ym: &str) -> String {
 // ---------------------------------------------------------------------------
 
 #[component]
-pub fn Dashboard() -> impl IntoView {
+pub fn DashboardSection() -> impl IntoView {
     let i = I18n::use_ctx();
     let state = RwSignal::new(Load::Loading);
     let load = move || {
@@ -202,8 +203,8 @@ pub fn Dashboard() -> impl IntoView {
         <div node_ref=root class="block w-full">
             <div class="bg-white rounded-lg p-6">
                 <div class="mb-6">
-                    <h1 class="text-2xl font-bold text-green-600">{move || i.t("Panel del arbolado urbano de Ibagué", "Ibagué Urban Forest Dashboard")}</h1>
-                    <p class="text-gray-600 mt-1">{move || i.t("Resumen del censo de arbolado urbano y su impacto ambiental en Ibagué", "Overview of urban tree census data and environmental impact in Ibagué")}</p>
+                    <h1 class="text-2xl font-bold text-green-600">{move || i.t("Análisis del arbolado urbano de Ibagué", "Ibagué Urban Forest Analysis")}</h1>
+                    <p class="text-gray-600 mt-1">{move || i.t("Resumen del censo de arbolado urbano, su impacto ambiental e indicadores para su gestión", "Overview of the urban tree census, its environmental impact and indicators for its management")}</p>
                 </div>
 
                 {move || { let l = i.lang(); match state.get() {

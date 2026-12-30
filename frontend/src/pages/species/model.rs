@@ -33,8 +33,12 @@ pub struct Species {
     #[serde(default)]
     pub recommended_planting_sites: Vec<String>,
     pub genus: Genus,
+    /// Street group (1-10: sidewalk platforms, median strips, front yards) and park group
+    /// (11-18: parks, stream shores) of Núñez-Florez et al. (2019); a species can have both.
     #[serde(default)]
     pub functional_group: Option<FunctionalGroup>,
+    #[serde(default)]
+    pub park_functional_group: Option<FunctionalGroup>,
     pub origin: String,
     pub iucn_status: String,
     pub life_form: String,
@@ -187,14 +191,42 @@ pub fn plate_for(scientific_name: &str) -> Option<&'static Plate> {
     PLATES.iter().find(|p| p.species == scientific_name)
 }
 
-/// Functional-group traits shown on cards: carbon sequestration, shade, canopy, height.
-/// (code, Spanish, English)
+/// Traits of the street groups 1-10 (Núñez-Florez et al., 2019, Appendix B).
+/// (code, Spanish, English); the indices are on a 0-100 scale.
 pub const TRAITS: [(&str, &str, &str); 4] = [
-    ("CS", "Secuestro de carbono (%)", "Carbon sequestration (%)"),
-    ("SH", "Índice de sombra", "Shade index"),
+    ("CS", "Índice de secuestro de carbono (0–100)", "Carbon sequestration index (0–100)"),
+    ("SH", "Índice de sombra (0–100)", "Shade index (0–100)"),
     ("CY", "Diámetro de copa (m)", "Canopy diameter (m)"),
     ("HX", "Altura máxima (m)", "Maximum height (m)"),
 ];
+
+/// Traits of the park groups 11-18 (Appendix C): no height, plus biodiversity
+/// conservation and pubescence.
+pub const PARK_TRAITS: [(&str, &str, &str); 5] = [
+    ("BC", "Índice de conservación de la biodiversidad (0–100)", "Biodiversity conservation index (0–100)"),
+    ("CS", "Índice de secuestro de carbono (0–100)", "Carbon sequestration index (0–100)"),
+    ("SH", "Índice de sombra (0–100)", "Shade index (0–100)"),
+    ("CY", "Diámetro de copa (m)", "Canopy diameter (m)"),
+    ("PB", "Pubescencia (categoría)", "Pubescence (category)"),
+];
+
+/// First park group number (groups 1-10 are street groups).
+pub const PARK_GROUP_MIN: u8 = 11;
+
+/// Formatted trait range of a group ("51.6 – 77.4"), single value, or "—" when unknown.
+pub fn group_trait_value(group: Option<&FunctionalGroup>, ty: &str) -> String {
+    let Some(tv) = group.and_then(|g| g.trait_values.iter().find(|t| t.trait_.ty == ty)) else {
+        return "—".into();
+    };
+    match (tv.min_value, tv.max_value) {
+        (Some(a), Some(b)) => {
+            let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
+            if lo == hi { fmt_num(lo) } else { format!("{} – {}", fmt_num(lo), fmt_num(hi)) }
+        }
+        (Some(v), None) | (None, Some(v)) => fmt_num(v),
+        (None, None) => "—".into(),
+    }
+}
 
 impl Species {
     pub fn common_name(&self) -> Option<&str> {
@@ -215,27 +247,39 @@ impl Species {
         &self.genus.family.name
     }
 
+    /// Street group number (1-10).
     pub fn group(&self) -> Option<u8> {
         self.functional_group.as_ref().map(|g| g.group_id)
     }
 
-    /// Formatted trait range ("51.6 – 77.4"), single value, or "—" when unknown.
-    pub fn trait_value(&self, ty: &str) -> String {
-        let Some(tv) = self
-            .functional_group
-            .as_ref()
-            .and_then(|g| g.trait_values.iter().find(|t| t.trait_.ty == ty))
-        else {
-            return "—".into();
+    /// Park group number (11-18).
+    pub fn park_group(&self) -> Option<u8> {
+        self.park_functional_group.as_ref().map(|g| g.group_id)
+    }
+
+    /// Whether either group is within `min..=max`.
+    pub fn in_group_range(&self, min: u8, max: u8) -> bool {
+        [self.group(), self.park_group()].into_iter().flatten().any(|g| g >= min && g <= max)
+    }
+
+    /// Traits for the card: those of the street group, or of the park group when the
+    /// species has no street group (height then gives way to biodiversity conservation).
+    pub fn card_traits(&self) -> Vec<(&'static str, &'static str, String)> {
+        let (group, list): (_, &[(&str, &str, &str)]) = match (&self.functional_group, &self.park_functional_group) {
+            (None, Some(p)) => (Some(p), &[PARK_TRAITS[1], PARK_TRAITS[2], PARK_TRAITS[3], PARK_TRAITS[0]]),
+            (g, _) => (g.as_ref(), &TRAITS),
         };
-        match (tv.min_value, tv.max_value) {
-            (Some(a), Some(b)) => {
-                let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
-                if lo == hi { fmt_num(lo) } else { format!("{} – {}", fmt_num(lo), fmt_num(hi)) }
-            }
-            (Some(v), None) | (None, Some(v)) => fmt_num(v),
-            (None, None) => "—".into(),
-        }
+        list.iter().map(|(ty, es, en)| (*es, *en, group_trait_value(group, ty))).collect()
+    }
+
+    /// Formatted trait range of the street group ("51.6 – 77.4"), or "—".
+    pub fn trait_value(&self, ty: &str) -> String {
+        group_trait_value(self.functional_group.as_ref(), ty)
+    }
+
+    /// Formatted trait range of the park group, or "—".
+    pub fn park_trait_value(&self, ty: &str) -> String {
+        group_trait_value(self.park_functional_group.as_ref(), ty)
     }
 }
 
@@ -553,12 +597,10 @@ impl Filters {
             }
         }
 
-        // Species without a functional group only pass while the full range is selected.
-        if self.group_range_active() {
-            match s.group() {
-                Some(g) if g >= self.group_min && g <= self.group_max => {}
-                _ => return false,
-            }
+        // Species without a functional group only pass while the full range is selected;
+        // the street (1-10) or the park group (11-18) can match.
+        if self.group_range_active() && !s.in_group_range(self.group_min, self.group_max) {
+            return false;
         }
 
         if self.illustrated_only && s.illustration().is_none() {
@@ -650,6 +692,42 @@ mod tests {
     }
 
     #[test]
+    fn street_and_park_groups_both_count() {
+        // Inga edulis: street group 9 and park group 16 (Núñez-Florez et al., 2019).
+        let s = species(serde_json::json!({
+            "functional_group": {"group_id": 9, "trait_values": [
+                {"trait": {"type": "HX"}, "min_value": 16.0, "max_value": 17.0}
+            ]},
+            "park_functional_group": {"group_id": 16, "trait_values": [
+                {"trait": {"type": "BC"}, "min_value": 55.06, "max_value": 55.06},
+                {"trait": {"type": "CS"}, "min_value": 63.64, "max_value": 100.0}
+            ]}
+        }));
+        assert_eq!((s.group(), s.park_group()), (Some(9), Some(16)));
+        assert!(s.in_group_range(9, 9) && s.in_group_range(16, 18) && !s.in_group_range(10, 15));
+        assert_eq!(s.trait_value("HX"), "16 – 17");
+        assert_eq!(s.park_trait_value("CS"), "63.64 – 100");
+        let none = HashSet::new();
+        let mut f = Filters::default();
+        f.group_min = 16;
+        f.group_max = 16;
+        assert!(f.matches(&s, &none));
+    }
+
+    #[test]
+    fn card_uses_the_park_group_without_a_street_group() {
+        let s = species(serde_json::json!({
+            "park_functional_group": {"group_id": 11, "trait_values": [
+                {"trait": {"type": "BC"}, "min_value": 12.03, "max_value": 29.42}
+            ]}
+        }));
+        let traits = s.card_traits();
+        assert_eq!(traits.len(), 4);
+        assert_eq!(traits[3].2, "12.03 – 29.42");
+        assert_eq!(traits[0].2, "—");
+    }
+
+    #[test]
     fn plate_matches_the_exact_scientific_name() {
         let s = species(serde_json::json!({"scientific_name": "Pithecellobium dulce"}));
         let plate = s.plate().expect("plate for Pithecellobium dulce");
@@ -675,6 +753,19 @@ mod tests {
         assert_eq!(bold_runs("**todo**"), vec![("todo", true)]);
         assert_eq!(bold_runs("sin marcas"), vec![("sin marcas", false)]);
         assert_eq!(bold_runs("impar ** suelto"), vec![("impar ** suelto", false)]);
+    }
+
+    #[test]
+    fn own_plate_replaces_the_commons_one() {
+        let plate = plate_for("Persea americana").expect("plate for Persea americana");
+        assert!(plate.is_own());
+        assert_eq!(plate.src(), "/assets/species/persea-americana.webp");
+        assert_eq!(plate.full_src(), "/assets/species/full/persea-americana.webp");
+        assert_eq!(plate.source(), None);
+        assert_eq!(plate_for("Tabebuia rosea").map(Plate::is_own), Some(true));
+        assert_eq!(plate_for("Handroanthus chrysanthus").map(Plate::is_own), Some(true));
+        assert_eq!(plate_for("Pithecellobium dulce").and_then(Plate::source), Some("Wikimedia Commons"));
+        assert_eq!(plate_for("Pithecellobium dulce").map(Plate::is_own), Some(false));
     }
 
     #[test]

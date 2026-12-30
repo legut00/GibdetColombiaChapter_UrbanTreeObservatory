@@ -102,9 +102,21 @@ pub(super) fn FilterSidebar(catalog: Catalog, ctx: Ctx) -> impl IntoView {
         })
         .collect_view();
 
+    // On a phone the filters are folded behind their heading, above the results.
+    let open = RwSignal::new(false);
+
     view! {
-        <aside class="w-64 shrink-0 bg-white rounded-lg shadow p-4 overflow-y-auto space-y-3">
-            <h2 class="text-sm font-semibold text-gray-800">{move || i.t("Filtros", "Filters")}</h2>
+        <aside class="w-full md:w-64 shrink-0 bg-white rounded-lg shadow p-4 md:overflow-y-auto space-y-3">
+            <button
+                type="button"
+                class="flex w-full items-center justify-between text-sm font-semibold text-gray-800 md:cursor-default"
+                aria-expanded=move || open.get().to_string()
+                on:click=move |_| open.update(|o| *o = !*o)
+            >
+                {move || i.t("Filtros", "Filters")}
+                <span class="md:hidden text-gray-500">{move || if open.get() { "▲" } else { "▼" }}</span>
+            </button>
+            <div class=move || if open.get() { "space-y-3" } else { "hidden md:block space-y-3" }>
 
             <TextFilter label=("Nombre común", "Common name") placeholder=("p. ej. Guayacán", "e.g. Guayacán") ctx get=|f| &f.common_name set=|f| &mut f.common_name />
             <TextFilter label=("Nombre científico", "Scientific name") placeholder=("Género o especie, p. ej. Ficus", "Genus or species, e.g. Ficus") ctx get=|f| &f.scientific_name set=|f| &mut f.scientific_name />
@@ -132,6 +144,7 @@ pub(super) fn FilterSidebar(catalog: Catalog, ctx: Ctx) -> impl IntoView {
             </div>
 
             {sections}
+            </div>
         </aside>
     }
 }

@@ -9,8 +9,9 @@ use std::sync::Arc;
 use leptos::prelude::*;
 
 use super::Ctx;
-use super::model::{self, Species, TRAITS};
+use super::model::{self, Species};
 use crate::i18n::{I18n, Lang, pick};
+use crate::viewer::{Viewer, ViewerItem};
 
 const TH_SM: &str = "px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider";
 
@@ -138,10 +139,18 @@ fn icon_strip(l: Lang, s: &Species) -> impl IntoView + use<> {
 // Badges shared with the list and the detail sheet
 // ---------------------------------------------------------------------------
 
-/// Yellow arrow tag with the functional-group number (gray "–" without a group).
+/// Yellow arrow tag with a functional-group number (gray "–" without a group). Street
+/// groups (1-10) and park groups (11-18) are two classifications (Núñez-Florez et al., 2019).
 pub(super) fn group_tag(l: Lang, group: Option<u8>) -> impl IntoView + use<> {
     let (fill, text, title) = match group {
-        Some(g) => ("#FCD116", g.to_string(), format!("{} {g}", pick(l, "Grupo funcional", "Functional group"))),
+        Some(g) => {
+            let place = if g >= model::PARK_GROUP_MIN {
+                pick(l, "parques y rondas de quebradas", "parks and stream shores")
+            } else {
+                pick(l, "andenes, separadores y antejardines", "sidewalks, median strips and front yards")
+            };
+            ("#FCD116", g.to_string(), format!("{} {g}: {place}", pick(l, "Grupo funcional", "Functional group")))
+        }
         None => ("#E5E7EB", "–".to_string(), pick(l, "Sin grupo funcional asignado", "No functional group assigned").to_string()),
     };
     view! {
@@ -151,6 +160,16 @@ pub(super) fn group_tag(l: Lang, group: Option<u8>) -> impl IntoView + use<> {
             </svg>
             <span class="relative w-11 text-center text-lg font-medium text-gray-900">{text}</span>
         </span>
+    }
+}
+
+/// The species' tags: street group and park group, or a single gray "–" when it has neither.
+pub(super) fn group_tags(l: Lang, s: &Species) -> impl IntoView + use<> {
+    let groups: Vec<u8> = [s.group(), s.park_group()].into_iter().flatten().collect();
+    if groups.is_empty() {
+        group_tag(l, None).into_any()
+    } else {
+        view! { <span class="inline-flex shrink-0 gap-1">{groups.into_iter().map(|g| group_tag(l, Some(g))).collect_view()}</span> }.into_any()
     }
 }
 
@@ -209,28 +228,58 @@ pub(super) fn BookmarkButton(
 }
 
 /// Square illustration fitted in a wider box. A blurred, zoomed copy of the same image fills
-/// the sides, so the letterboxing takes the paper color of each illustration.
+/// the sides, so the letterboxing takes the paper color of each illustration. The
+/// observatory's own plates have a transparent background and sit on the plain box color.
+/// A click opens it in the full-screen viewer (zoom on PC and phone).
 pub(crate) fn illustration_img(l: Lang, src: String, scientific_name: &str) -> impl IntoView + use<> {
+    let plate = model::plate_for(scientific_name);
+    let own = plate.is_some_and(model::Plate::is_own);
+    let alt = format!("{} {scientific_name}", pick(l, "Ilustración de", "Illustration of"));
+    let item = ViewerItem { src: plate.map_or_else(|| src.clone(), model::Plate::full_src), alt: alt.clone() };
+    let viewer = Viewer::use_ctx();
+    let open = move |ev: leptos::ev::MouseEvent| {
+        if let Some(v) = viewer {
+            ev.stop_propagation(); // a card or row under it must not react too
+            v.open(item.clone());
+        }
+    };
     view! {
-        <img src=src.clone() alt="" aria-hidden="true" loading="lazy" decoding="async"
-            class="absolute inset-0 h-full w-full object-cover scale-125 blur-xl" />
-        <img src=src alt=format!("{} {scientific_name}", pick(l, "Ilustración de", "Illustration of")) loading="lazy" decoding="async"
-            class="relative h-full w-full object-contain" />
+        {(!own).then(|| view! {
+            <img src=src.clone() alt="" aria-hidden="true" loading="lazy" decoding="async"
+                class="absolute inset-0 h-full w-full object-cover scale-125 blur-xl" />
+        })}
+        <img src=src alt=alt.clone() title=pick(l, "Clic para ampliar", "Click to enlarge") loading="lazy" decoding="async"
+            class="relative h-full w-full object-contain cursor-zoom-in" on:click=open />
     }
 }
 
-/// "Plate: author, year · license · Wikimedia Commons ↗" under an illustration.
+/// "Plate: author, year · license · Wikimedia Commons ↗" under an illustration; the
+/// observatory's own plates show only "Plate: observatory, year".
 pub(crate) fn plate_credit(l: Lang, p: &'static model::Plate) -> impl IntoView + use<> {
+    let source = (!p.is_own()).then(|| view! {
+        " · "
+        <a href=p.page title=p.title target="_blank" rel="noopener noreferrer" class="text-primary-700 hover:underline"
+            on:click=|ev| ev.stop_propagation()>
+            "Wikimedia Commons ↗"
+        </a>
+    });
+    let license = (!p.license.is_empty()).then(|| format!(" · {}", p.license));
     view! {
         <p class="text-[11px] leading-snug text-gray-500">
             {format!("{}: {}", pick(l, "Lámina", "Plate"), p.byline(l))}
-            " · " {p.license} " · "
-            <a href=p.page title=p.title target="_blank" rel="noopener noreferrer" class="text-primary-700 hover:underline"
-                on:click=|ev| ev.stop_propagation()>
-                "Wikimedia Commons ↗"
-            </a>
+            {license} {source}
         </p>
     }
+}
+
+/// "Plate: author, year[ · license][ · Wikimedia Commons]" as plain text (tooltips).
+fn plate_line(l: Lang, p: &model::Plate) -> String {
+    let mut line = format!("{}: {}", pick(l, "Lámina", "Plate"), p.byline(l));
+    for part in [(!p.license.is_empty()).then_some(p.license), p.source()].into_iter().flatten() {
+        line.push_str(" · ");
+        line.push_str(part);
+    }
+    line
 }
 
 /// Gray "image" placeholder from the template (no species photos in the API yet).
@@ -269,12 +318,12 @@ pub(super) fn SpeciesCard(species: Arc<Species>, ctx: Ctx, l: Lang) -> impl Into
                 >
                     {common.unwrap_or_else(|| "—".into())}
                 </h3>
-                {group_tag(l, s.group())}
+                {group_tags(l, &s)}
             </div>
 
             <div
                 class=format!("relative h-48 flex items-center justify-center overflow-hidden {image_bg}")
-                title=s.plate().map(|p| format!("{}: {} · {} · Wikimedia Commons", pick(l, "Lámina", "Plate"), p.byline(l), p.license))
+                title=s.plate().map(|p| plate_line(l, p))
             >
                 {match illustration {
                     Some(src) => illustration_img(l, src, &s.scientific_name).into_any(),
@@ -290,11 +339,10 @@ pub(super) fn SpeciesCard(species: Arc<Species>, ctx: Ctx, l: Lang) -> impl Into
             </div>
 
             <dl class="px-1 text-sm text-gray-900 space-y-1">
-                {TRAITS
-                    .iter()
-                    .map(|(ty, es, en)| {
-                        let label = pick(l, *es, *en);
-                        let v = s.trait_value(ty);
+                {s.card_traits()
+                    .into_iter()
+                    .map(|(es, en, v)| {
+                        let label = pick(l, es, en);
                         let v = if v == "—" { "-".to_string() } else { v };
                         view! { <div><dt class="inline">{format!("{label}: ")}</dt><dd class="inline font-medium">{v}</dd></div> }
                     })
@@ -335,7 +383,7 @@ pub(super) fn SpeciesTable(rows: Memo<Vec<Arc<Species>>>, ctx: Ctx, l: Lang) -> 
                                     <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">{s.family().to_string()}</td>
                                     <td class="px-4 py-2 whitespace-nowrap text-sm text-gray-600">{model::life_form_label(l, &s.life_form)}</td>
                                     <td class="px-4 py-2 whitespace-nowrap">{iucn_badge(l, &s.iucn_status)}</td>
-                                    <td class="px-4 py-2 whitespace-nowrap">{group_tag(l, s.group())}</td>
+                                    <td class="px-4 py-2 whitespace-nowrap">{group_tags(l, &s)}</td>
                                     <td class="px-4 py-2 whitespace-nowrap text-right"><BookmarkButton id=s.id ctx /></td>
                                 </tr>
                             }

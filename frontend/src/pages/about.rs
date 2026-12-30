@@ -1,6 +1,8 @@
-//! About page (static content): what an urban forest is, what this platform offers, who
-//! develops it and the studies it builds on. Figures belong to the Dashboard, Map and
-//! Analytics pages, not here.
+//! About page, where the platform opens (static content): what an urban forest is, a short
+//! illustrated tutorial of each section, what the platform offers, who develops it and the
+//! studies it builds on. Figures belong to the Map and Analytics pages, not here.
+
+use std::time::Duration;
 
 use leptos::prelude::*;
 
@@ -100,12 +102,7 @@ const PLATFORM_BENEFITS: [(Text, Text); 4] = [
 ];
 
 /// The platform's sections: (route, name, what it is for).
-const SECTIONS: [(&str, Text, Text); 5] = [
-    (
-        "/dashboard",
-        ("Panel", "Dashboard"),
-        ("Resumen del censo: árboles, salud, campañas y clima.", "Summary of the census: trees, health, campaigns and climate."),
-    ),
+const SECTIONS: [(&str, Text, Text); 4] = [
     (
         "/map",
         ("Mapa", "Map"),
@@ -125,10 +122,130 @@ const SECTIONS: [(&str, Text, Text); 5] = [
         "/analytics",
         ("Análisis", "Analysis"),
         (
-            "Indicadores de origen, densidad por comuna, salud y especies amenazadas.",
-            "Indicators on origin, density by comuna, health and threatened species.",
+            "Resumen del censo (árboles, salud, campañas, clima y servicios ecosistémicos) e indicadores de origen, densidad por comuna, salud y especies amenazadas.",
+            "Census overview (trees, health, campaigns, climate and ecosystem services) and indicators on origin, density by comuna, health and threatened species.",
         ),
     ),
+];
+
+/// One tutorial step: its screenshot (`public/assets/tutorial/{es,en}/<image>.webp`, with
+/// numbered marks drawn on it), title, one-line introduction and what each mark is. The
+/// screenshots are regenerated with Playwright when the interface changes.
+struct Step {
+    image: &'static str,
+    title: Text,
+    intro: Text,
+    marks: &'static [Text],
+    /// A phone screenshot (tall), shown narrower.
+    phone: bool,
+}
+
+const TUTORIAL: [Step; 8] = [
+    Step {
+        image: "01-navegacion",
+        title: ("Moverse por la plataforma", "Getting around"),
+        intro: ("La barra superior y el menú lateral están en todas las páginas.", "The top bar and the side menu are on every page."),
+        marks: &[
+            ("Abre o cierra el menú lateral con el nombre de cada sección.", "Opens or closes the side menu with each section's name."),
+            ("Las secciones: Mapa, Árboles, Especies, Análisis y Acerca de.", "The sections: Map, Trees, Species, Analysis and About."),
+            ("Cambia el idioma entre español e inglés.", "Switches the language between Spanish and English."),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "02-mapa",
+        title: ("El mapa: comunas y barrios", "The map: comunas and barrios"),
+        intro: ("El mapa abre con las 13 comunas y el número de árboles de cada una.", "The map opens with the 13 comunas and the number of trees in each."),
+        marks: &[
+            (
+                "Haz clic en una comuna para acercarte. Más cerca aparecen los barrios y, al final, cada árbol.",
+                "Click a comuna to zoom in. Closer in, the barrios appear and, finally, every tree.",
+            ),
+            (
+                "El panel muestra los datos de lo que ves: árboles, especies, altura y servicios ecosistémicos.",
+                "The panel shows the figures for what you see: trees, species, height and ecosystem services.",
+            ),
+            ("Oculta el panel para dejarle más espacio al mapa.", "Hide the panel to give the map more room."),
+            ("Acerca, aleja, vuelve a la vista inicial o ve a tu ubicación.", "Zoom in, zoom out, go back to the initial view or to your location."),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "03-ficha-arbol",
+        title: ("La ficha de un árbol", "A tree's record"),
+        intro: ("Con el mapa bien cerca, cada punto verde es un árbol del censo.", "Zoomed in close, each green dot is a tree from the census."),
+        marks: &[
+            ("Haz clic en un árbol: queda resaltado y el mapa no se mueve.", "Click a tree: it is highlighted and the map stays where it is."),
+            (
+                "El panel muestra su ficha: especie, medidas, estado y estudios. «← Volver al resumen» regresa a las cifras.",
+                "The panel shows its record: species, measurements, condition and studies. \"← Back to overview\" returns to the figures.",
+            ),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "04-consultas",
+        title: ("Buscar y descargar árboles en el mapa", "Find and download trees on the map"),
+        intro: ("La barra de abajo del mapa arma una consulta.", "The bar at the bottom of the map builds a query."),
+        marks: &[
+            (
+                "Filtros busca árboles. Capas define una zona de interés: dibuja un polígono o carga un archivo KML.",
+                "Filters finds trees. Layers sets an area of interest: draw a polygon or load a KML file.",
+            ),
+            ("Combina código, nombre científico o común, comuna y barrio.", "Combine code, scientific or common name, comuna and barrio."),
+            ("Consultar resalta en el mapa los árboles encontrados.", "Search highlights the trees found on the map."),
+            ("Descarga el resultado en Excel, CSV o GeoJSON, con todos los datos de cada árbol.", "Download the result as Excel, CSV or GeoJSON, with all of each tree's data."),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "05-arboles",
+        title: ("Árboles: el inventario", "Trees: the inventory"),
+        intro: ("Todo el censo en una tabla.", "The whole census in a table."),
+        marks: &[
+            ("Filtra por ID, especie, familia, barrio o estado de salud.", "Filter by ID, species, family, barrio or health status."),
+            ("Marca los árboles que quieras exportar.", "Tick the trees you want to export."),
+            ("«Ver» abre la ficha completa del árbol.", "\"View\" opens the tree's full record."),
+            ("Exporta a CSV los árboles marcados o todos los que cumplen los filtros.", "Export the ticked trees, or every tree matching the filters, to CSV."),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "06-especies",
+        title: ("Especies: el catálogo", "Species: the catalog"),
+        intro: ("Las especies registradas en la ciudad, con sus rasgos.", "The species recorded in the city, with their traits."),
+        marks: &[
+            ("Filtra por nombre, familia, grupo funcional, hábito, emplazamiento y más.", "Filter by name, family, functional group, habit, planting site and more."),
+            ("Cambia entre cuadrícula y lista.", "Switch between grid and list."),
+            ("Haz clic en una especie para ver su ficha. El marcador la guarda para después.", "Click a species to see its sheet. The bookmark saves it for later."),
+            ("Revisa tus especies guardadas o exporta el catálogo a CSV.", "Check your saved species or export the catalog to CSV."),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "07-analisis",
+        title: ("Análisis: el censo en cifras", "Analysis: the census in figures"),
+        intro: ("Un resumen del arbolado e indicadores para su gestión.", "An overview of the urban forest and indicators for managing it."),
+        marks: &[
+            ("Las cifras clave: árboles, especies, altura promedio y árboles por habitante.", "The key figures: trees, species, average height and trees per inhabitant."),
+            (
+                "Gráficas de salud, campañas del censo, clima y servicios ecosistémicos. Más abajo, indicadores por origen, comuna y especies amenazadas.",
+                "Charts of health, census campaigns, climate and ecosystem services. Further down, indicators by origin, comuna and threatened species.",
+            ),
+        ],
+        phone: false,
+    },
+    Step {
+        image: "08-celular",
+        title: ("En el celular", "On your phone"),
+        intro: ("La plataforma también se usa desde el celular.", "The platform also works on a phone."),
+        marks: &[
+            ("El menú está en el botón de la esquina.", "The menu is behind the corner button."),
+            ("El panel de datos queda debajo del mapa: tócalo para abrirlo o cerrarlo.", "The data panel sits below the map: tap it to open or close it."),
+            ("Capas y Filtros funcionan igual que en el computador.", "Layers and Filters work just as on a computer."),
+        ],
+        phone: true,
+    },
 ];
 
 /// A piece of a reference: text (Spanish, English) and whether it is italic. APA joins the
@@ -439,18 +556,38 @@ fn external(href: &'static str, label: &'static str) -> impl IntoView {
 pub fn About() -> impl IntoView {
     let i = I18n::use_ctx();
     let t = move |(es, en): Text| move || i.t(es, en);
+    // Tutorial step whose screenshot is shown enlarged, if any.
+    let zoom = RwSignal::new(None::<usize>);
 
     view! {
         <div class="p-6 space-y-6 max-w-6xl mx-auto">
             // What the platform is
-            <div class=CARD>
-                <h1 class="text-3xl font-bold text-primary-600">"Urban Tree Observatory"</h1>
-                <p class=format!("{P} mt-3 text-lg")>
+            <div class=format!("{CARD} text-center")>
+                <h1 class="text-3xl md:text-4xl font-bold text-primary-600">
+                    {t(("Observatorio del Arbolado Urbano de Ibagué", "Urban Tree Observatory of Ibagué"))}
+                </h1>
+                <LogoEye />
+                <p class=format!("{P} mx-auto mt-6 max-w-3xl text-lg")>
                     {t((
-                        "Una plataforma abierta para explorar, entender y gestionar el arbolado urbano de Ibagué, Colombia. Reúne el censo de árboles de la ciudad, el catálogo de especies, los mapas de comunas y barrios y los registros de clima en una sola base de datos geográfica, y los convierte en mapas, fichas consultables e indicadores.",
-                        "An open platform to explore, understand and manage the urban trees of Ibagué, Colombia. It brings together the city's tree census, the species catalog, maps of comunas and barrios and climate records in a single geographic database, and turns them into maps, searchable records and indicators.",
+                        "Una plataforma abierta para explorar, entender y gestionar el arbolado urbano de Ibagué mediante sistemas de información geográfica.",
+                        "An open platform to explore, understand and manage the urban trees of Ibagué through geographic information systems.",
                     ))}
                 </p>
+                // With <base href="/"> a bare "#tutorial" resolves to "/#tutorial", so the router
+                // would navigate (and "/" redirects back here, at the top). Scroll in place instead.
+                <a
+                    href="#tutorial"
+                    class=format!("{LINK} mt-5 inline-block")
+                    on:click=|ev| {
+                        ev.prevent_default();
+                        if let Some(el) = document().get_element_by_id("tutorial") {
+                            el.scroll_into_view();
+                        }
+                    }
+                >
+                    {t(("¿Primera vez aquí? Mira cómo usar la plataforma", "First time here? See how to use the platform"))}
+                    <span class="ml-1" aria-hidden="true">"↓"</span>
+                </a>
             </div>
 
             // Who builds it (emphasis)
@@ -507,6 +644,60 @@ pub fn About() -> impl IntoView {
                         </div>
                     }).collect_view()}
                 </div>
+            </div>
+
+            // How to use the platform (tutorial)
+            <div id="tutorial" class=format!("{CARD} scroll-mt-4")>
+                <h2 class=H2>{t(("Cómo usar la plataforma", "How to use the platform"))}</h2>
+                <p class=format!("{P} mt-3")>
+                    {t((
+                        "Un recorrido rápido por cada parte. Los números de cada imagen corresponden a los del texto; haz clic en una imagen para verla en grande.",
+                        "A quick tour of each part. The numbers on each image match the ones in the text; click an image to see it full size.",
+                    ))}
+                </p>
+                <ol class="mt-8 space-y-12">
+                    {TUTORIAL.into_iter().enumerate().map(|(k, step)| {
+                        let src = move || format!("/assets/tutorial/{}/{}.webp", i.lang().code(), step.image);
+                        // Alternate the image side on wide screens.
+                        let figure_class = match (step.phone, k % 2 == 1) {
+                            (true, _) => "md:col-span-3 flex justify-center md:order-2",
+                            (false, true) => "md:col-span-3 md:order-2",
+                            (false, false) => "md:col-span-3",
+                        };
+                        let img_class = if step.phone {
+                            "w-full max-w-[220px] rounded-xl border border-gray-200 shadow-sm"
+                        } else {
+                            "w-full rounded-md border border-gray-200 shadow-sm"
+                        };
+                        view! {
+                            <li class="grid grid-cols-1 md:grid-cols-5 gap-5 md:gap-8 items-center">
+                                <button
+                                    type="button"
+                                    class=format!("{figure_class} w-full cursor-zoom-in")
+                                    aria-label=move || format!("{}: {}", i.t("Ampliar imagen", "Enlarge image"), i.t(step.title.0, step.title.1))
+                                    on:click=move |_| zoom.set(Some(k))
+                                >
+                                    <img src=src alt=t(step.title) loading="lazy" class=img_class />
+                                </button>
+                                <div class="md:col-span-2">
+                                    <p class=KICKER>{move || format!("{} {}", i.t("Paso", "Step"), k + 1)}</p>
+                                    <h3 class="mt-1 text-lg font-semibold text-gray-900">{t(step.title)}</h3>
+                                    <p class="mt-1 text-sm text-gray-600">{t(step.intro)}</p>
+                                    <ol class="mt-4 space-y-2.5">
+                                        {step.marks.iter().enumerate().map(|(m, &text)| view! {
+                                            <li class="flex gap-3">
+                                                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#B45309] text-xs font-bold text-white" aria-hidden="true">
+                                                    {m + 1}
+                                                </span>
+                                                <span class="text-sm text-gray-700 leading-snug">{t(text)}</span>
+                                            </li>
+                                        }).collect_view()}
+                                    </ol>
+                                </div>
+                            </li>
+                        }
+                    }).collect_view()}
+                </ol>
             </div>
 
             // Why the platform
@@ -618,6 +809,251 @@ pub fn About() -> impl IntoView {
                     }).collect_view()}
                 </ol>
             </div>
+            {move || zoom.get().map(|k| view! { <Lightbox step=k zoom=zoom /> })}
+        </div>
+    }
+}
+
+/// A tutorial screenshot enlarged over the page, so the reader never leaves it. Closes with
+/// the × button, the Escape key or a click outside the image.
+#[component]
+fn Lightbox(step: usize, zoom: RwSignal<Option<usize>>) -> impl IntoView {
+    let i = I18n::use_ctx();
+    let close = move || zoom.set(None);
+    let handle = window_event_listener(leptos::ev::keydown, move |ev| {
+        if ev.key() == "Escape" {
+            close();
+        }
+    });
+    on_cleanup(move || handle.remove());
+    let s = &TUTORIAL[step];
+    let src = move || format!("/assets/tutorial/{}/{}.webp", i.lang().code(), s.image);
+    let img_class = if s.phone { "max-h-[85vh] w-auto rounded-xl shadow-2xl" } else { "max-h-[85vh] w-auto max-w-full rounded-lg shadow-2xl" };
+
+    view! {
+        <div
+            class="fixed inset-0 z-[2000] flex flex-col items-center justify-center gap-3 bg-black/90 p-4 cursor-zoom-out"
+            role="dialog"
+            aria-modal="true"
+            aria-label=move || i.t(s.title.0, s.title.1)
+            on:click=move |_| close()
+        >
+            <button
+                type="button"
+                class="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white text-2xl leading-none text-gray-800 shadow-lg hover:bg-gray-100 cursor-pointer"
+                title=move || i.t("Cerrar", "Close")
+                aria-label=move || i.t("Cerrar", "Close")
+                on:click=move |_| close()
+            >
+                "×"
+            </button>
+            <img
+                src=src
+                alt=move || i.t(s.title.0, s.title.1)
+                class=format!("{img_class} cursor-default")
+                on:click=|ev| ev.stop_propagation()
+            />
+            <p class="text-center text-sm font-medium text-white">
+                {move || format!("{} {} · {}", i.t("Paso", "Step"), step + 1, i.t(s.title.0, s.title.1))}
+            </p>
+        </div>
+    }
+}
+
+/// The eye as layered SVG (sclera, veins, logo with the tree as pupil, eyelids, wrinkles).
+const EYE_SVG: &str = include_str!("logo_eye.svg");
+
+/// Clicks in a row that annoy the eye, while open and again while shut.
+const EYE_PATIENCE: u32 = 20;
+/// Clicks in a row before a click stops being a squint and starts to irritate.
+const EYE_TOLERANCE: u32 = 4;
+/// How long the eye stays shut, or away, once annoyed.
+const EYE_SULK: Duration = Duration::from_secs(60);
+/// Seconds without interaction before it blinks on its own (and between those blinks).
+const EYE_QUIET: u32 = 10;
+/// How long it naps after a double click if nobody wakes it.
+const EYE_NAP: Duration = Duration::from_secs(12);
+
+/// The platform's logo as an amphibian eye: wet, translucent eyelids close over it (SVG in
+/// `logo_eye.svg`, keyframes in `styles/tailwind.css` under `.eye`). Hover blinks and shrinks
+/// the pupil, a click gives a suspicious look, a double click puts it to sleep until it is
+/// touched again (or `EYE_NAP` passes), and after `EYE_QUIET` without interaction it blinks on
+/// its own. At rest no eyelid shows, so the logo looks like a plain logo until it moves.
+///
+/// A small game: clicking it over and over irritates it (red veins grow). After
+/// `EYE_PATIENCE` clicks in a row it gets angry and stays shut for a minute; clicked that many
+/// times again while shut, it spins away and only comes back a minute later. A pause of a few
+/// seconds between clicks calms it down.
+#[component]
+fn LogoEye() -> impl IntoView {
+    let anim = RwSignal::new("");
+    // "" (normal), "asleep", "angry", "shut", "spin", "gone", "back".
+    let mood = RwSignal::new("");
+    // Clicks in the current streak; drives the veins while the eye is open.
+    let clicks = RwSignal::new(0u32);
+    // Clearing first restarts an animation even when the same one is asked for again.
+    let play = move |name: &'static str| {
+        anim.set("");
+        request_animation_frame(move || anim.set(name));
+    };
+    let stop = move |slot: StoredValue<Option<TimeoutHandle>>| {
+        if let Some(h) = slot.get_value() {
+            h.clear();
+            slot.set_value(None);
+        }
+    };
+    // A single click waits a moment, in case it turns into a double click.
+    let pending = StoredValue::new(None::<TimeoutHandle>);
+    // Calms the streak down after a pause.
+    let calm = StoredValue::new(None::<TimeoutHandle>);
+    // The next step of the game (shut -> open, spin -> gone -> back).
+    let phase = StoredValue::new(None::<TimeoutHandle>);
+    let then = move |after: Duration, f: Box<dyn FnOnce()>| {
+        stop(phase);
+        phase.set_value(set_timeout_with_handle(f, after).ok());
+    };
+
+    let reopen = move || {
+        mood.set("");
+        clicks.set(0);
+        play("wake");
+    };
+    let wake = move || {
+        stop(phase);
+        mood.set("");
+        play("wake");
+    };
+    let come_back = move || {
+        clicks.set(0);
+        mood.set("back");
+        then(Duration::from_millis(800), Box::new(move || mood.set("")));
+    };
+    let get_angry = move || {
+        stop(pending);
+        stop(calm);
+        anim.set("");
+        mood.set("angry");
+        then(
+            Duration::from_millis(2400),
+            Box::new(move || {
+                clicks.set(0);
+                mood.set("shut");
+                then(EYE_SULK, Box::new(reopen));
+            }),
+        );
+    };
+    let vanish = move || {
+        stop(calm);
+        anim.set("");
+        mood.set("spin");
+        then(
+            Duration::from_millis(1300),
+            Box::new(move || {
+                mood.set("gone");
+                then(EYE_SULK, Box::new(come_back));
+            }),
+        );
+    };
+    // Counts a click of the streak; true when patience runs out.
+    let count = move || {
+        clicks.update(|n| *n += 1);
+        stop(calm);
+        calm.set_value(set_timeout_with_handle(move || clicks.set(0), Duration::from_millis(2500)).ok());
+        clicks.get_untracked() >= EYE_PATIENCE
+    };
+
+    // Seconds since the last interaction (or the last blink); the eye blinks on its own at EYE_QUIET.
+    let quiet = StoredValue::new(0u32);
+    let idle = set_interval_with_handle(
+        move || {
+            if !anim.get_untracked().is_empty() || !mood.get_untracked().is_empty() {
+                quiet.set_value(0);
+                return;
+            }
+            quiet.update_value(|q| *q += 1);
+            if quiet.get_value() >= EYE_QUIET {
+                quiet.set_value(0);
+                play("idle");
+            }
+        },
+        Duration::from_secs(1),
+    )
+    .ok();
+    on_cleanup(move || {
+        if let Some(h) = idle {
+            h.clear();
+        }
+        stop(pending);
+        stop(calm);
+        stop(phase);
+    });
+
+    // Vein opacity: none for the first clicks, then growing up to full at EYE_PATIENCE.
+    let irritation = move || match mood.get() {
+        "angry" | "shut" => 1.0,
+        "" => {
+            let n = clicks.get().saturating_sub(EYE_TOLERANCE) as f32;
+            (n / (EYE_PATIENCE - EYE_TOLERANCE) as f32).min(1.0)
+        }
+        _ => 0.0,
+    };
+
+    view! {
+        <div
+            class="eye mx-auto mt-6 h-40 w-40 md:h-48 md:w-48 cursor-pointer"
+            aria-hidden="true"
+            data-anim=move || anim.get()
+            data-mood=move || mood.get()
+            style:--irritation=move || format!("{:.2}", irritation())
+            on:mouseenter=move |_| {
+                quiet.set_value(0);
+                if mood.get_untracked() == "asleep" {
+                    wake();
+                } else if mood.get_untracked().is_empty() && (anim.get_untracked().is_empty() || anim.get_untracked() == "idle") {
+                    play("blink");
+                }
+            }
+            on:click=move |_| {
+                quiet.set_value(0);
+                match mood.get_untracked() {
+                "" => {
+                    if count() {
+                        get_angry();
+                    } else if clicks.get_untracked() > EYE_TOLERANCE {
+                        stop(pending);
+                        play("flinch");
+                    } else {
+                        stop(pending);
+                        pending.set_value(set_timeout_with_handle(move || play("squint"), Duration::from_millis(260)).ok());
+                    }
+                }
+                "asleep" => wake(),
+                "shut" => {
+                    if count() {
+                        vanish();
+                    } else {
+                        play("flinch");
+                    }
+                }
+                _ => {}
+                }
+            }
+            on:dblclick=move |_| {
+                if mood.get_untracked().is_empty() && clicks.get_untracked() <= 2 {
+                    stop(pending);
+                    play("sleep");
+                }
+            }
+            on:animationend=move |_| {
+                // Every layer of one animation lasts the same, so the first end is the end.
+                if anim.get_untracked() == "sleep" {
+                    mood.set("asleep");
+                    then(EYE_NAP, Box::new(wake));
+                }
+                anim.set("");
+            }
+        >
+            <div class="eye-art" inner_html=EYE_SVG></div>
         </div>
     }
 }

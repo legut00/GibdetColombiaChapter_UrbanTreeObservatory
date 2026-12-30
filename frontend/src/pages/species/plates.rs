@@ -1,6 +1,7 @@
 //! Botanical plates shown as species covers: historical illustrations from Wikimedia Commons,
-//! chosen one per species. Generated from the selection made with the review page (see
-//! README, "Species illustrations"); the full credits are in `public/assets/species/CREDITS.csv`.
+//! chosen one per species, and the observatory's own plates (empty `page`), which replace the
+//! Commons one for a species once they are reviewed. See README, "Species illustrations"; the
+//! full credits are in `public/assets/species/CREDITS.csv`.
 
 use crate::i18n::{Lang, pick};
 
@@ -17,13 +18,30 @@ pub struct Plate {
     /// Year of the plate or of the source, when Commons gives one.
     pub year: &'static str,
     pub license: &'static str,
-    /// Commons file page (author, source and license).
+    /// Commons file page (author, source and license); empty for the observatory's own plates.
     pub page: &'static str,
 }
 
 impl Plate {
+    /// A plate made by the observatory (no Commons page).
+    pub fn is_own(&self) -> bool {
+        self.page.is_empty()
+    }
+
+    /// Where the plate comes from, for credit lines and tooltips; own plates carry only the
+    /// observatory's byline.
+    pub fn source(&self) -> Option<&'static str> {
+        (!self.is_own()).then_some("Wikimedia Commons")
+    }
+
     pub fn src(&self) -> String {
         format!("/assets/species/{}", self.image)
+    }
+
+    /// Image for the full-screen viewer: own plates have a large copy in `full/` (zooming in
+    /// on the 800 px cover would blur); Commons plates use the cover.
+    pub fn full_src(&self) -> String {
+        if self.is_own() { format!("/assets/species/full/{}", self.image) } else { self.src() }
     }
 
     /// "Author, year" (or "Unknown author").
@@ -33,7 +51,7 @@ impl Plate {
     }
 }
 
-pub const PLATES: [Plate; 185] = [
+pub const PLATES: &[Plate] = &[
     Plate { species: "Acacia baileyana", image: "acacia-baileyana.webp", title: "Acacia baileyana (Cootamundra wattle) by Rosa Fiveash.jpg", artist: "Rosa Catherine Fiveash", year: "1937", license: "CC0", page: "https://commons.wikimedia.org/wiki/File:Acacia_baileyana_(Cootamundra_wattle)_by_Rosa_Fiveash.jpg" },
     Plate { species: "Acalypha hispida", image: "acalypha-hispida.webp", title: "Our new guide to rose culture (16570655782).jpg", artist: "Dingee & Conard Co.; Henry G. Gilbert Nursery and Seed Trade Catalog Collection.", year: "1891", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Our_new_guide_to_rose_culture_(16570655782).jpg" },
     Plate { species: "Adenanthera pavonina", image: "adenanthera-pavonina.webp", title: "Illustrations of Indian Botany, Vol. 1 (page 401 crop).jpg", artist: "Robert Wight", year: "", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Illustrations_of_Indian_Botany,_Vol._1_(page_401_crop).jpg" },
@@ -124,6 +142,7 @@ pub const PLATES: [Plate; 185] = [
     Plate { species: "Guazuma ulmifolia", image: "guazuma-ulmifolia.webp", title: "Flore médicale des Antilles, ou, Traité des plantes usuelles (Pl. 85) (8201964337).jpg", artist: "Descourtilz, J. Theodore.; Descourtilz, M. E.; Pichard.", year: "1822", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flore_m%C3%A9dicale_des_Antilles,_ou,_Trait%C3%A9_des_plantes_usuelles_(Pl._85)_(8201964337).jpg" },
     Plate { species: "Gyrocarpus americanus", image: "gyrocarpus-americanus.webp", title: "Gyrocarpus jacquinii.jpg", artist: "Mackenzie", year: "1795", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Gyrocarpus_jacquinii.jpg" },
     Plate { species: "Hamelia patens", image: "hamelia-patens.webp", title: "Flore médicale des Antilles, ou, Traité des plantes usuelles (Pl. 107) (8203066356).jpg", artist: "Descourtilz, J. Theodore.; Descourtilz, M. E.; Pichard.", year: "1822", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flore_m%C3%A9dicale_des_Antilles,_ou,_Trait%C3%A9_des_plantes_usuelles_(Pl._107)_(8203066356).jpg" },
+    Plate { species: "Handroanthus chrysanthus", image: "handroanthus-chrysanthus.webp", title: "Lámina del Observatorio del Arbolado Urbano de Ibagué", artist: "Observatorio del Arbolado Urbano de Ibagué", year: "2026", license: "", page: "" },
     Plate { species: "Hibiscus grandiflorus", image: "hibiscus-grandiflorus.webp", title: "The paradisus londinensis (8317580549).jpg", artist: "Hooker, William; Salisbury, R. A.; Shury, D. N.", year: "1805", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:The_paradisus_londinensis_(8317580549).jpg" },
     Plate { species: "Hibiscus mutabilis", image: "hibiscus-mutabilis.webp", title: "Hibiscus mutabilis Blanco1.175-cropped.jpg", artist: "Francisco Manuel Blanco (O.S.A.)", year: "1880", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Hibiscus_mutabilis_Blanco1.175-cropped.jpg" },
     Plate { species: "Hibiscus rosa", image: "hibiscus-rosa.webp", title: "Flower-hibiscus-rosa-linensis.png", artist: "Lena Lowis", year: "2012", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flower-hibiscus-rosa-linensis.png" },
@@ -162,7 +181,7 @@ pub const PLATES: [Plate; 185] = [
     Plate { species: "Pachira aquatica", image: "pachira-aquatica.webp", title: "Panhuys Cacao Surinam.jpg", artist: "Louise van Panhuys (1763-1844)", year: "1812", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Panhuys_Cacao_Surinam.jpg" },
     Plate { species: "Parkinsonia aculeata", image: "parkinsonia-aculeata.webp", title: "Flore médicale des Antilles, ou, Traité des plantes usuelles (Pl. 12) BHL2955910.jpg", artist: "Descourtilz, J. Theodore.; Descourtilz, M. E.; Pichard.", year: "1821", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flore_m%C3%A9dicale_des_Antilles,_ou,_Trait%C3%A9_des_plantes_usuelles_(Pl._12)_BHL2955910.jpg" },
     Plate { species: "Peltophorum pterocarpum", image: "peltophorum-pterocarpum.webp", title: "Peltophorum pterocarpum Blanco2.335-cropped.jpg", artist: "Francisco Manuel Blanco (O.S.A.)", year: "1880", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Peltophorum_pterocarpum_Blanco2.335-cropped.jpg" },
-    Plate { species: "Persea americana", image: "persea-americana.webp", title: "Flora medica, oder, Abbildung der wichtigsten officinellen Pflanzen (Pl. 042) (6031976663).jpg", artist: "Dietrich, David Nathanael Friedrich", year: "1828", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flora_medica,_oder,_Abbildung_der_wichtigsten_officinellen_Pflanzen_(Pl._042)_(6031976663).jpg" },
+    Plate { species: "Persea americana", image: "persea-americana.webp", title: "Lámina del Observatorio del Arbolado Urbano de Ibagué", artist: "Observatorio del Arbolado Urbano de Ibagué", year: "2026", license: "", page: "" },
     Plate { species: "Phoenix dactylifera", image: "phoenix-dactylifera.webp", title: "NdP Phoenix dactylifera.png", artist: "Gotthilf Heinrich von Schubert", year: "1887", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:NdP_Phoenix_dactylifera.png" },
     Plate { species: "Phyllanthus acidus", image: "phyllanthus-acidus.webp", title: "Phyllanthus acidus Blanco2.303-cropped.jpg", artist: "Francisco Manuel Blanco (O.S.A.)", year: "1880", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Phyllanthus_acidus_Blanco2.303-cropped.jpg" },
     Plate { species: "Pimenta racemosa", image: "pimenta-racemosa.webp", title: "Flore médicale des Antilles, ou, Traité des plantes usuelles (Pl. 214) (8182114146).jpg", artist: "Descourtilz, J. Theodore.; Descourtilz, M. E.; Pichard.", year: "1827", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Flore_m%C3%A9dicale_des_Antilles,_ou,_Trait%C3%A9_des_plantes_usuelles_(Pl._214)_(8182114146).jpg" },
@@ -203,6 +222,7 @@ pub const PLATES: [Plate; 185] = [
     Plate { species: "Syagrus sancona", image: "syagrus-sancona.webp", title: "Florae Columbiae (Plate CLXXVII) (8204902471).jpg", artist: "Duemmler, Ferdinand.; Karsten, Hermann; Schmidt, Carl Friedrich Wilhelm", year: "1866", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Florae_Columbiae_(Plate_CLXXVII)_(8204902471).jpg" },
     Plate { species: "Syzygium jambos", image: "syzygium-jambos.webp", title: "Syzygium jambos Blanco1.170-cropped.jpg", artist: "Francisco Manuel Blanco (O.S.A.)", year: "1880", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Syzygium_jambos_Blanco1.170-cropped.jpg" },
     Plate { species: "Syzygium malaccense", image: "syzygium-malaccense.webp", title: "Jambosa domestica.jpg", artist: "", year: "", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Jambosa_domestica.jpg" },
+    Plate { species: "Tabebuia rosea", image: "tabebuia-rosea.webp", title: "Lámina del Observatorio del Arbolado Urbano de Ibagué", artist: "Observatorio del Arbolado Urbano de Ibagué", year: "2026", license: "", page: "" },
     Plate { species: "Tabernaemontana divaricata", image: "tabernaemontana-divaricata.webp", title: "Hortus Indicus Malabaricus BHL463886.jpg", artist: "Almeloveen, Theodoor Jansson ab; Boom, Henrik & Dirk.; Casearius, Johannes; Commelin,…", year: "1678", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Hortus_Indicus_Malabaricus_BHL463886.jpg" },
     Plate { species: "Tamarindus indica", image: "tamarindus-indica.webp", title: "Tamarindus indica Blanco1.14-cropped.jpg", artist: "Francisco Manuel Blanco (O.S.A.)", year: "1880", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Tamarindus_indica_Blanco1.14-cropped.jpg" },
     Plate { species: "Tecoma stans", image: "tecoma-stans.webp", title: "Tecoma stans (L.) Juss. ex Kunth as Tecoma sorbifolia Kunth.jpg", artist: "M.C. Molano", year: "2012", license: "Public domain", page: "https://commons.wikimedia.org/wiki/File:Tecoma_stans_(L.)_Juss._ex_Kunth_as_Tecoma_sorbifolia_Kunth.jpg" },

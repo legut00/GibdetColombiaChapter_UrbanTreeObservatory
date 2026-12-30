@@ -26,13 +26,17 @@ use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
+use crate::auth::Auth;
 use crate::api::{API_BASE, console_error, fmt_thousands, get_json, js_or, js_string, truthy};
 use crate::i18n::{I18n, Lang, pick};
 use crate::interop::leaflet::{self as L, LMap, Layer};
 use crate::interop::{to_js, when_connected};
 
+use super::map_compass::{self, Compass};
+use super::map_edit::{self, Crosshair, Edit, EditCtx, EditPanel, PlacingBar};
 use super::map_tools::{MapToolbar, PANEL_ID, QueryResult, ToolSignals, Zone};
 use super::tree_panel::{TreePanel, TreeRecord};
+use crate::workspace::Workspace;
 
 #[derive(Clone)]
 struct Region {
@@ -44,6 +48,11 @@ struct Region {
 const POINT_STYLE: &str = r##"{"radius": 5, "color": "#000000", "weight": 1, "fillColor": "#006400", "fillOpacity": 0.6}"##;
 const SELECTED_STYLE: &str = r##"{"color": "#14532D", "weight": 2, "fillColor": "#4ADE80", "fillOpacity": 1}"##;
 const SELECTED_RADIUS: f64 = 12.0;
+/// The point under the field editor's crosshair (larger, red ring); it is not selected.
+const HOVER_STYLE: &str = r##"{"color": "#B91C1C", "weight": 3, "fillColor": "#006400", "fillOpacity": 0.9}"##;
+const HOVER_RADIUS: f64 = 9.0;
+/// How close (px) the crosshair's center must be to a point to highlight it.
+const HOVER_REACH_PX: f64 = 8.0;
 
 /// The highlighted point (record id + its Leaflet marker). Local storage: `Layer` is a JS
 /// object and not `Send`.
@@ -59,6 +68,18 @@ fn highlight(h: Highlight, id: i64, marker: &Layer) {
     marker.set_radius(SELECTED_RADIUS);
     marker.bring_to_front();
     h.set_value(Some((id, marker.clone())));
+}
+
+/// A yellow mark (ring and fill) per pending change; mine and others' alike.
+const PENDING_STYLE: &str = r##"{"pane": "pending", "interactive": false, "radius": 7, "color": "#92400E", "weight": 2, "fillColor": "#FBBF24", "fillOpacity": 1}"##;
+
+fn draw_pending(st: &MapState, rows: &[Value]) {
+    st.pending_layer.clear_layers();
+    for p in rows {
+        if let (Some(lat), Some(lon)) = (p["lat"].as_f64(), p["lon"].as_f64()) {
+            L::circle_marker(&L::lat_lng(lat, lon), &style(PENDING_STYLE)).add_to(&st.pending_layer);
+        }
+    }
 }
 
 fn unhighlight(h: Highlight) {
@@ -77,6 +98,35 @@ const OVERVIEW: &str = "Ibagué Overview";
 /// Initial view (the urban area), also the target of the "home" button.
 const HOME_CENTER: [f64; 2] = [4.4389, -75.2322];
 const HOME_ZOOM: f64 = 14.0;
+/// The last view (center and zoom), kept in the browser so changing page, or reloading,
+/// opens the map where the user was working. Only the home button goes back to the city.
+const VIEW_KEY: &str = "uto.map.view";
+
+fn saved_view() -> Option<([f64; 2], f64)> {
+    let raw = web_sys::window()?.local_storage().ok()??.get_item(VIEW_KEY).ok()??;
+    let v: Value = serde_json::from_str(&raw).ok()?;
+    let (lat, lng, zoom) = (v["lat"].as_f64()?, v["lng"].as_f64()?, v["zoom"].as_f64()?);
+    let ok = lat.abs() <= 90.0 && lng.abs() <= 180.0 && (1.0..=23.0).contains(&zoom);
+    ok.then_some(([lat, lng], zoom))
+}
+
+fn save_view(map: &LMap) {
+    // Leaving the page shrinks the container to nothing and Leaflet ends one more "move"
+    // with a meaningless center: keep the view the user had.
+    let c = map.get_container();
+    if !c.is_connected() || c.client_width() == 0 || c.client_height() == 0 {
+        return;
+    }
+    let (lat, lng) = center_of(map);
+    let v = json!({ "lat": lat, "lng": lng, "zoom": map.get_zoom() });
+    if let Some(store) = web_sys::window().and_then(|w| w.local_storage().ok().flatten()) {
+        let _ = store.set_item(VIEW_KEY, &v.to_string());
+    }
+}
+/// Pause after the last move before the barrios and tree points of the view are loaded.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(250);
+/// Zoom the map opens at on a tree sent by the inventory (tree points from zoom 19).
+const FOCUS_ZOOM: f64 = 20.0;
 /// Zoom of a precise location fix: the tree points are drawn from zoom 19.
 const LOCATE_ZOOM: f64 = 19.0;
 /// A fix within this many metres (GPS) is precise enough to zoom in to the trees. A
@@ -232,6 +282,10 @@ struct MapState {
     draft_layer: Layer,
     result_layer: Layer,
     result_renderer: JsValue,
+    /// The query result's `(id, lat, lon)` and dot radius (px): its dots are drawn on a
+    /// non-interactive canvas, so a click is matched to them here (`pick_result`).
+    result_points: RefCell<Vec<(i64, f64, f64)>>,
+    result_radius: Cell<f64>,
     /// City-wide panel statistics, restored by the "home" button.
     home_stats: RefCell<Option<Value>>,
     /// The user's position (pane `location`) and the state of the "my location" button.
@@ -240,6 +294,25 @@ struct MapState {
     /// The map moves to the first fix and to the first precise one; then the dot follows
     /// the user without moving the map.
     centered_on_user: Cell<Centered>,
+    /// Direction the phone faces, drawn as a wedge inside the accuracy circle.
+    compass: Rc<Compass>,
+    /// The tree point just clicked: if folding / unfolding the panel hides it, the map
+    /// pans just enough to show it again.
+    reveal: Rc<RefCell<Option<JsValue>>>,
+    /// The tree points drawn now, `(id, lat, lon, marker)`, for the crosshair highlight.
+    point_markers: RefCell<Vec<(i64, f64, f64, Layer)>>,
+    /// The point highlighted by the crosshair (not the selected one) and whether the
+    /// crosshair is shown (field editors). An update is pending until the next frame.
+    hover: RefCell<Option<(i64, Layer)>>,
+    crosshair_on: Cell<bool>,
+    hover_pending: Cell<bool>,
+    /// The mouse is over a tree point (desktop): its highlight wins over the crosshair's.
+    mouse_hover: Cell<bool>,
+    /// Field editing: its marks on the map and the map's center (where the crosshair is).
+    edit_layer: Layer,
+    edit: EditCtx,
+    /// The team's changes waiting for approval (pane `pending`, yellow, not clickable).
+    pending_layer: Layer,
 }
 
 #[component]
@@ -248,13 +321,17 @@ pub fn MapPage() -> impl IntoView {
         name: OVERVIEW.into(),
         statistics: json!({ "totalTrees": 0, "speciesCount": 0, "avgHeight": 0, "healthIndex": 0 }),
     });
-    let selected_tree = RwSignal::new(None::<TreeRecord>);
+    // The open tree outlives the page: back from another page, its sheet is still open.
+    let workspace = Workspace::use_ctx();
+    let selected_tree = workspace.map_tree;
     let highlight: Highlight = StoredValue::new_local(None);
     let tools = ToolSignals::new();
     // The Leaflet side, once created (for the Effects that draw the toolbar's state).
     let map_state: StoredValue<Option<Rc<MapState>>, LocalStorage> = StoredValue::new_local(None);
     let map_ready = RwSignal::new(false);
     let locate = RwSignal::new(Locate::Off);
+    let auth = Auth::use_ctx();
+    let edit = EditCtx::provide();
     // A location error is shown for a few seconds.
     Effect::new(move |_| {
         if let Locate::Error(code) = locate.get() {
@@ -278,23 +355,32 @@ pub fn MapPage() -> impl IntoView {
         }
     });
 
-    // Closing the tree sheet (or clicking a region) un-highlights the point.
-    Effect::new(move |_| {
-        if selected_tree.with(Option::is_none) {
-            unhighlight(highlight);
-        }
-    });
-
     // On client-side navigation leptos_router builds the route view asynchronously, so an
     // Effect can run before `<div id="map">` is attached to the document. Wait for the
     // NodeRef, then for the element to be connected, before creating the Leaflet map.
     let map_ref = NodeRef::<leptos::html::Div>::new();
+    // The panel can be folded to give the map the room: a strip on a wide screen, a bar
+    // below the map on a phone (where it starts folded). Picking a tree unfolds it; the
+    // map keeps its view (see `watch_resize`).
+    let panel_open = RwSignal::new(!is_narrow());
+    Effect::new(move |_| {
+        if selected_tree.with(Option::is_some) {
+            panel_open.set(true);
+        }
+    });
     Effect::new(move |_| {
         if let Some(el) = map_ref.get() {
             let container: web_sys::HtmlElement = el.into();
             let c = container.clone();
             when_connected(container, move || {
-                if let Some(st) = init_map(&c, selected_region, selected_tree, highlight, tools, locate) {
+                // The inventory's mini map may have sent a tree to show.
+                let focus = workspace.map_focus.try_update(Option::take).flatten();
+                if let Some(st) = init_map(&c, selected_region, selected_tree, highlight, tools, locate, edit) {
+                    if let Some((id, lat, lon)) = focus {
+                        // Its `moveend` saves this view and loads the points around the tree.
+                        st.map.set_view(&L::lat_lng(lat, lon), FOCUS_ZOOM);
+                        open_focus(st.clone(), id, lat, lon);
+                    }
                     map_state.try_update_value(|s| *s = Some(st));
                     map_ready.try_set(true);
                 }
@@ -326,6 +412,97 @@ pub fn MapPage() -> impl IntoView {
         with_map(&|st| draw_result(st, result.as_ref()));
     });
 
+    // The crosshair is for everyone (`crosshair_on` starts on); field editing (its marks,
+    // where the map goes) only for field editors.
+    Effect::new(move |_| {
+        if !auth.can_edit_in_field() {
+            edit.edit.set(Edit::Off);
+        }
+    });
+    Effect::new(move |_| {
+        let e = edit.edit.get();
+        let c = edit.center.get();
+        with_map(&|st| map_edit::draw_overlay(&st.edit_layer, &e, c));
+    });
+    // The team's changes waiting for approval (field editors only): loaded with the map,
+    // again after each change sent and whenever the editor closes.
+    Effect::new(move |_| {
+        let can = auth.can_edit_in_field();
+        let idle = edit.edit.with(|e| matches!(e, Edit::Off | Edit::Sent(_)));
+        if !can {
+            edit.open.set(Vec::new());
+        } else if idle {
+            let open = edit.open;
+            spawn_local(async move {
+                let rows = map_edit::fetch_open(auth).await;
+                open.try_set(rows);
+            });
+        }
+    });
+    Effect::new(move |_| {
+        let rows = edit.open.get();
+        with_map(&|st| draw_pending(st, &rows));
+    });
+    // Reports ("My submissions") asked to show one of them here, and maybe change it.
+    Effect::new(move |_| {
+        if !(map_ready.get() && auth.ready.get()) {
+            return;
+        }
+        let Some(asked) = map_edit::take_map_request() else { return };
+        map_state.with_value(|s| {
+            if let Some(st) = s {
+                st.map.set_view(&L::lat_lng(asked.lat, asked.lon), st.map.get_zoom().max(20.0));
+            }
+        });
+        if asked.change && auth.can_edit_in_field() {
+            map_edit::open_proposal(auth, edit.edit, asked.id, None);
+        }
+    });
+    Effect::new(move |prev: Option<Edit>| {
+        let e = edit.edit.get();
+        let changed_kind = prev.as_ref().map(std::mem::discriminant) != Some(std::mem::discriminant(&e));
+        if changed_kind {
+            match &e {
+                // Moving a tree: start from where it is (or the location already chosen).
+                Edit::Place(d) if d.tree.is_some() => {
+                    let (lat, lon) = d.at.or(d.tree.as_ref().map(|p| (p.lat, p.lon))).unwrap_or_default();
+                    map_state.with_value(|s| {
+                        if let Some(st) = s {
+                            st.map.set_view(&L::lat_lng(lat, lon), st.map.get_zoom().max(20.0));
+                        }
+                    });
+                    if is_narrow() {
+                        panel_open.set(false);
+                    }
+                }
+                Edit::Place(_) => {
+                    map_state.with_value(|s| {
+                        if let Some(st) = s {
+                            if st.map.get_zoom() < 19.0 {
+                                st.map.set_view(&st.map.get_center(), 19.0);
+                            }
+                        }
+                    });
+                    if is_narrow() {
+                        panel_open.set(false);
+                    }
+                }
+                Edit::Form(_) | Edit::Sent(_) => panel_open.set(true),
+                Edit::Off => {}
+            }
+        }
+        e
+    });
+    // After unselecting, the point under the crosshair gets its highlight back.
+    Effect::new(move |_| {
+        if selected_tree.with(Option::is_none) {
+            with_map(&|st| {
+                st.hover.borrow_mut().take();
+                update_hover(st);
+            });
+        }
+    });
+
     let i = I18n::use_ctx();
     let on_map = move |f: fn(&MapState)| {
         map_state.with_value(|s| {
@@ -340,6 +517,16 @@ pub fn MapPage() -> impl IntoView {
     };
     let stat = move |k: &'static str, fb: &'static str| {
         move || na(i.lang(), selected_region.with(|r| js_or(&r.statistics[k], fb)))
+    };
+
+    // Name in the folded panel's bar: the tree, or the region.
+    let panel_title = move || {
+        selected_tree
+            .with(|t| t.as_ref().map(|t| t.common_name.clone().unwrap_or_else(|| t.scientific_name.clone())))
+            .unwrap_or_else(name)
+    };
+    let toggle_label = move || {
+        if panel_open.get() { i.t("Ocultar panel", "Hide panel") } else { i.t("Mostrar panel", "Show panel") }
     };
 
     // Region / city summary, shown while no tree is selected.
@@ -393,17 +580,42 @@ pub fn MapPage() -> impl IntoView {
 
     view! {
         <div style="display: block; width: 100%; height: 100%;">
-            <div class="flex flex-row h-full gap-4">
-                <div class="bg-white rounded-lg shadow-lg border border-gray-200 p-4 w-[16rem] shrink-0 overflow-y-auto">
-                    {move || match selected_tree.get() {
-                        Some(tree) => view! {
-                            <TreePanel tree on_close=Callback::new(move |_| selected_tree.set(None)) />
-                        }
-                        .into_any(),
-                        None => summary().into_any(),
-                    }}
+            // Phone: the map on top, the panel below it; wider screens: side by side.
+            <div class="flex h-full flex-col md:flex-row gap-2 md:gap-4">
+                <div class=move || {
+                    if panel_open.get() && edit.edit.with(Edit::in_panel) {
+                        // The record editor needs more room: wider, and most of the phone's height.
+                        "order-2 md:order-1 flex max-h-[70%] md:max-h-none w-full md:w-[22rem] shrink-0 flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 md:p-4 shadow-lg"
+                    } else if panel_open.get() {
+                        "order-2 md:order-1 flex max-h-[50%] md:max-h-none w-full md:w-[16rem] shrink-0 flex-col gap-2 rounded-lg border border-gray-200 bg-white p-3 md:p-4 shadow-lg"
+                    } else {
+                        "order-2 md:order-1 flex w-full md:w-12 shrink-0 flex-col rounded-lg border border-gray-200 bg-white px-3 py-2 md:p-2 shadow-lg"
+                    }
+                }>
+                    <button
+                        type="button"
+                        class="flex w-full items-center justify-between gap-2 rounded text-gray-600 hover:text-gray-900"
+                        title=toggle_label
+                        aria-label=toggle_label
+                        aria-expanded=move || panel_open.get().to_string()
+                        on:click=move |_| panel_open.update(|o| *o = !*o)
+                    >
+                        <span class="md:hidden truncate font-semibold text-gray-800">{panel_title}</span>
+                        <span class="md:hidden shrink-0">{move || if panel_open.get() { "▼" } else { "▲" }}</span>
+                        <span class="hidden md:block w-full text-right text-lg leading-none">{move || if panel_open.get() { "«" } else { "»" }}</span>
+                    </button>
+                    <div class=move || if panel_open.get() { "min-h-0 flex-1 overflow-y-auto" } else { "hidden" }>
+                        {move || match (edit.edit.with(Edit::in_panel), selected_tree.get()) {
+                            (true, _) => view! { <EditPanel /> }.into_any(),
+                            (false, Some(tree)) => view! {
+                                <TreePanel tree on_close=Callback::new(move |_| selected_tree.set(None)) />
+                            }
+                            .into_any(),
+                            (false, None) => summary().into_any(),
+                        }}
+                    </div>
                 </div>
-                <div class="relative flex-1 min-h-[500px]">
+                <div class="relative order-1 md:order-2 min-h-0 flex-1 md:min-h-[500px]">
                     <div node_ref=map_ref id="map" class="absolute inset-0 rounded-lg shadow-lg border border-gray-200"></div>
                     // Below Leaflet's zoom control (top left, 10 px margin, two 30 px buttons).
                     <div class="absolute left-[11px] top-[85px] z-[1000] flex flex-col overflow-hidden rounded border-2 border-black/20 bg-clip-padding">
@@ -440,6 +652,46 @@ pub fn MapPage() -> impl IntoView {
                             </svg>
                         </button>
                     </div>
+                    // Field editors: add a tree at the crosshair.
+                    <Show when=move || auth.can_edit_in_field()>
+                        <div class="absolute left-[11px] top-[152px] z-[1000] overflow-hidden rounded border-2 border-black/20 bg-clip-padding">
+                            <button
+                                type="button"
+                                class=move || format!(
+                                    "flex h-[30px] w-[30px] items-center justify-center bg-white hover:bg-gray-100 {}",
+                                    if edit.edit.with(Edit::is_new_tree) { "text-red-700" } else { "text-primary-700" }
+                                )
+                                title=move || i.t("Añadir árbol", "Add tree")
+                                aria-label=move || i.t("Añadir árbol", "Add tree")
+                                on:click=move |_| {
+                                    selected_tree.set(None);
+                                    edit.edit.set(Edit::Place(map_edit::Draft::new_tree()));
+                                }
+                            >
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                                    <path d="M12 5v14M5 12h14" />
+                                </svg>
+                            </button>
+                        </div>
+                        <PlacingBar />
+                        // Legend of the yellow points, while there are any.
+                        <Show when=move || edit.open.with(|o| !o.is_empty()) && !edit.edit.with(Edit::is_placing)>
+                            <div class="pointer-events-none absolute bottom-2 left-2 z-[1000] flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-800 shadow">
+                                <span class="inline-block h-3 w-3 rounded-full border-2 border-amber-800 bg-amber-400"></span>
+                                {move || {
+                                    let n = edit.open.with(Vec::len);
+                                    let mine = edit.open.with(|o| o.iter().filter(|p| p["mine"].as_bool() == Some(true)).count());
+                                    let what = if n == 1 { i.t("cambio en espera de aprobación", "change waiting for approval") } else { i.t("cambios en espera de aprobación", "changes waiting for approval") };
+                                    if mine > 0 && mine < n {
+                                        format!("{n} {what} ({mine} {})", if mine == 1 { i.t("suyo", "yours") } else { i.t("suyos", "yours") })
+                                    } else {
+                                        format!("{n} {what}")
+                                    }
+                                }}
+                            </div>
+                        </Show>
+                    </Show>
+                    <Crosshair />
                     {move || match locate.get() {
                         Locate::Error(code) => Some(view! {
                             <div role="alert" class="absolute left-[52px] top-[85px] z-[1000] max-w-xs rounded border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 shadow">
@@ -482,15 +734,18 @@ fn init_map(
     highlight: Highlight,
     tools: ToolSignals,
     locate: RwSignal<Locate>,
+    edit: EditCtx,
 ) -> Option<Rc<MapState>> {
-    let map = match L::map(container) {
+    // `trackResize: false`: `watch_resize` follows every size change of the container.
+    let map = match L::map_with(container, &to_js(&json!({ "trackResize": false }))) {
         Ok(map) => map,
         Err(e) => {
             web_sys::console::error_2(&"Error initializing map:".into(), &e);
             return None;
         }
     };
-    map.set_view(&to_js(&json!(HOME_CENTER)), HOME_ZOOM);
+    let (center, zoom) = saved_view().unwrap_or((HOME_CENTER, HOME_ZOOM));
+    map.set_view(&to_js(&json!(center)), zoom);
 
     // OSM publishes tiles up to zoom 19. `maxNativeZoom` makes Leaflet upscale the z19 tiles
     // for zooms 20-23 (where the tree points are) instead of requesting tiles that do not
@@ -510,7 +765,10 @@ fn init_map(
     // clickable: clicks reach the layers underneath (and the map, while drawing).
     // The user's location goes above the tree points (markers, 600) and is not clickable
     // either, so the trees under it can still be opened.
-    for (pane, z) in [("zone", "440"), ("results", "450"), ("location", "650")] {
+    // The heading wedge sits just below the location dot and circle.
+    // Changes waiting for approval go just above the tree points, yellow, so the team
+    // sees which trees were already done; clicks pass through to the point underneath.
+    for (pane, z) in [("zone", "440"), ("results", "450"), (map_compass::PANE, map_compass::PANE_Z), ("pending", "620"), ("location", "650")] {
         let style = map.create_pane(pane).style();
         let _ = style.set_property("z-index", z);
         let _ = style.set_property("pointer-events", "none");
@@ -519,10 +777,13 @@ fn init_map(
     let draft_layer = L::layer_group();
     let result_layer = L::layer_group();
     let location_layer = L::layer_group();
-    for layer in [&zone_layer, &draft_layer, &result_layer, &location_layer] {
+    let edit_layer = L::layer_group();
+    let pending_layer = L::layer_group();
+    for layer in [&zone_layer, &draft_layer, &result_layer, &location_layer, &edit_layer, &pending_layer] {
         layer.add_to(&map);
     }
 
+    let compass = Compass::new(map.get_container());
     let st = Rc::new(MapState {
         map,
         shown_labels: RefCell::new(HashSet::new()),
@@ -541,24 +802,41 @@ fn init_map(
         draft_layer,
         result_layer,
         result_renderer: L::canvas(&to_js(&json!({ "pane": "results" }))),
+        result_points: RefCell::new(Vec::new()),
+        result_radius: Cell::new(0.0),
         home_stats: RefCell::new(None),
         location_layer,
         locate,
         centered_on_user: Cell::new(Centered::No),
+        compass,
+        reveal: Rc::new(RefCell::new(None)),
+        point_markers: RefCell::new(Vec::new()),
+        hover: RefCell::new(None),
+        crosshair_on: Cell::new(true),
+        hover_pending: Cell::new(false),
+        mouse_hover: Cell::new(false),
+        edit_layer,
+        pending_layer,
+        edit,
     });
+    edit.center.set(center_of(&st.map));
 
+    watch_resize(&st);
     load_localities(st.clone());
 
     // Drawing the area of interest: each click adds a vertex, a double click closes it.
+    // Otherwise a click may land on a query-result dot.
+    let st_click = st.clone();
     st.map.on(
         "click",
         &js_fn1(move |e| {
+            let latlng = Reflect::get(&e, &"latlng".into()).unwrap_or(JsValue::UNDEFINED);
+            let coord = |k: &str| Reflect::get(&latlng, &k.into()).ok().and_then(|v| v.as_f64());
+            let (Some(lat), Some(lng)) = (coord("lat"), coord("lng")) else { return };
             if tools.is_drawing() {
-                let latlng = Reflect::get(&e, &"latlng".into()).unwrap_or(JsValue::UNDEFINED);
-                let coord = |k: &str| Reflect::get(&latlng, &k.into()).ok().and_then(|v| v.as_f64());
-                if let (Some(lat), Some(lng)) = (coord("lat"), coord("lng")) {
-                    tools.add_vertex(lat, lng);
-                }
+                tools.add_vertex(lat, lng);
+            } else {
+                pick_result(&st_click, lat, lng);
             }
         }),
     );
@@ -573,7 +851,13 @@ fn init_map(
 
     {
         let st = st.clone();
-        st.clone().map.on("zoomend", &js_fn1(move |_| toggle_layers_by_zoom(&st)));
+        st.clone().map.on(
+            "zoomend",
+            &js_fn1(move |_| {
+                toggle_layers_by_zoom(&st);
+                st.compass.resize(st.map.get_zoom());
+            }),
+        );
     }
     {
         let st = st.clone();
@@ -602,16 +886,107 @@ fn init_map(
         );
     }
     {
+        // The crosshair follows the map's center while it moves.
         let st = st.clone();
         st.clone().map.on(
-            "moveend",
+            "move",
             &js_fn1(move |_| {
-                load_neighborhoods_in_view(st.clone());
-                load_points_by_zoom(st.clone());
+                st.edit.center.try_set(center_of(&st.map));
+                schedule_hover(&st);
             }),
         );
     }
+    {
+        let st = st.clone();
+        // Loads once the map settles: opening the sidebar resizes the map step by step during
+        // its transition, and each step ends a move; one request per step flooded the API
+        // (dozens of point requests that held up the next page's).
+        let settle = Rc::new(Cell::new(0u64));
+        st.clone().map.on(
+            "moveend",
+            &js_fn1(move |_| {
+                save_view(&st.map);
+                let n = settle.get() + 1;
+                settle.set(n);
+                let (st, settle) = (st.clone(), settle.clone());
+                set_timeout(
+                    move || {
+                        if settle.get() == n {
+                            load_neighborhoods_in_view(st.clone());
+                            load_points_by_zoom(st);
+                        }
+                    },
+                    SETTLE,
+                );
+            }),
+        );
+    }
+    // The saved view was set before these handlers existed, so no `moveend` loaded what it
+    // shows: when the map reopens on a close-up, load the barrios and the tree points now.
+    toggle_layers_by_zoom(&st);
+    load_neighborhoods_in_view(st.clone());
+    load_points_by_zoom(st.clone());
     Some(st)
+}
+
+/// Opens the sheet of the tree the inventory sent, once its record arrives, and
+/// highlights its point if it is already drawn.
+fn open_focus(st: Rc<MapState>, id: i64, lat: f64, lon: f64) {
+    spawn_local(async move {
+        let url = format!("{API_BASE}/api/v1/biodiversity/records/{id}/");
+        match get_json(&url).await {
+            Ok(record) => {
+                let Some(tree) = tree_from_record(&record) else { return };
+                *st.reveal.borrow_mut() = Some(L::lat_lng(lat, lon));
+                let marker = st.point_markers.borrow().iter().find(|p| p.0 == id).map(|p| p.3.clone());
+                if let Some(m) = marker {
+                    highlight(st.highlight, id, &m);
+                }
+                st.selected_tree.try_set(Some(tree));
+            }
+            Err(e) => console_error("Error loading tree:", &e),
+        }
+    });
+}
+
+/// Below Tailwind's `md` breakpoint (768 px): a phone.
+fn is_narrow() -> bool {
+    web_sys::window()
+        .and_then(|w| w.inner_width().ok())
+        .and_then(|w| w.as_f64())
+        .is_some_and(|w| w < 768.0)
+}
+
+/// Keeps the map in place when its container changes size (the panel or the app's sidebar
+/// folded / unfolded, the window resized): what stays on screen does not move, the map
+/// only shows more or less around it. Leaflet's `invalidateSize` alone would keep the
+/// center, shifting everything by half the change.
+fn watch_resize(st: &Rc<MapState>) {
+    let container = st.map.get_container();
+    let last = Cell::new(None::<(f64, f64)>);
+    let st = st.clone();
+    let el = container.clone();
+    let on_resize = Closure::<dyn FnMut(JsValue)>::new(move |_: JsValue| {
+        let rect = el.get_bounding_client_rect();
+        let (left, top) = (rect.left(), rect.top());
+        st.map.invalidate_size_with(&to_js(&json!({ "pan": false })));
+        if let Some((l, t)) = last.replace(Some((left, top))) {
+            let (dx, dy) = (left - l, top - t);
+            if dx != 0.0 || dy != 0.0 {
+                st.map.pan_by(&to_js(&json!([dx, dy])), &to_js(&json!({ "animate": false })));
+            }
+        }
+        if st.selected_tree.with_untracked(Option::is_some)
+            && let Some(point) = st.reveal.borrow_mut().take()
+        {
+            st.map.pan_inside(&point, &to_js(&json!({ "padding": [40, 40], "animate": false })));
+        }
+    });
+    if let Ok(observer) = web_sys::ResizeObserver::new(on_resize.as_ref().unchecked_ref()) {
+        observer.observe(&container);
+    }
+    // Leaked like the other map handlers (KNOWN ISSUE: never unregistered).
+    on_resize.forget();
 }
 
 // ---------------------------------------------------------------------------
@@ -639,6 +1014,8 @@ fn toggle_locate(st: &MapState) {
     } else {
         st.centered_on_user.set(Centered::No);
         st.locate.set(Locate::Searching);
+        // Inside the click: iOS asks for motion access only from a user gesture.
+        st.compass.start();
         st.map.locate(&to_js(&json!({
             "watch": true,
             "setView": false,
@@ -651,11 +1028,12 @@ fn toggle_locate(st: &MapState) {
 
 fn stop_locating(st: &MapState) {
     st.map.stop_locate();
+    st.compass.stop();
     st.location_layer.clear_layers();
 }
 
-/// A blue dot at the position and a circle of its accuracy; the first fix zooms in to
-/// the tree points around it.
+/// A blue dot at the position, a circle of its accuracy and, on a phone, a wedge towards
+/// where it faces (`map_compass`); the first fix zooms in to the tree points around it.
 fn show_location(st: &MapState, e: &JsValue) {
     if st.locate.get_untracked() == Locate::Off {
         return; // stopped while the browser was still answering
@@ -674,6 +1052,11 @@ fn show_location(st: &MapState, e: &JsValue) {
         })),
     );
     st.location_layer.add_child(&area);
+    let num = |obj: &JsValue, k: &str| Reflect::get(obj, &k.into()).ok().and_then(|v| v.as_f64());
+    let lat = num(&latlng, "lat").unwrap_or(0.0);
+    let gps_course = num(e, "heading").zip(num(e, "speed"));
+    st.compass
+        .add_wedge(&st.location_layer, &latlng, (lat, accuracy), st.map.get_zoom(), gps_course);
     st.location_layer.add_child(&L::circle_marker(
         &latlng,
         &to_js(&json!({
@@ -767,8 +1150,13 @@ fn toggle_map_handler(map: &LMap, handler: &str, enable: bool) {
 /// area of interest the map moves to the result (the area already framed it otherwise).
 fn draw_result(st: &MapState, result: Option<&QueryResult>) {
     st.result_layer.clear_layers();
-    let Some(result) = result else { return };
+    let Some(result) = result else {
+        st.result_points.borrow_mut().clear();
+        return;
+    };
     let single = result.count == 1;
+    *st.result_points.borrow_mut() = result.points.clone();
+    st.result_radius.set(if single { 10.0 } else { 4.0 });
     let opts = style(&json!({
         "pane": "results",
         "interactive": false,
@@ -787,6 +1175,132 @@ fn draw_result(st: &MapState, result: Option<&QueryResult>) {
         let bounds = L::lat_lng_bounds(&to_js(&json!([[s, w], [n, e]])));
         fit_above_toolbar(st, &bounds, 20.0);
     }
+}
+
+/// Extra reach (px) around a result dot, so a finger can hit a 4 px dot.
+const PICK_SLACK_PX: f64 = 10.0;
+
+/// A click on a query-result dot opens that tree's sheet. From zoom 19 the regular tree
+/// points (clickable, under the result canvas) answer instead.
+fn pick_result(st: &Rc<MapState>, lat: f64, lng: f64) {
+    let zoom = st.map.get_zoom();
+    if zoom >= 19.0 {
+        return;
+    }
+    let reach = st.result_radius.get() + PICK_SLACK_PX;
+    let picked = nearest_point(&st.result_points.borrow(), lat, lng, zoom, reach);
+    let Some((id, plat, plng)) = picked else { return };
+    let st = st.clone();
+    spawn_local(async move {
+        let url = format!("{API_BASE}/api/v1/biodiversity/records/{id}/");
+        match get_json(&url).await {
+            Ok(record) => {
+                if let Some(tree) = tree_from_record(&record) {
+                    *st.reveal.borrow_mut() = Some(L::lat_lng(plat, plng));
+                    st.selected_tree.try_set(Some(tree));
+                }
+            }
+            Err(e) => console_error("Error loading tree:", &e),
+        }
+    });
+}
+
+fn center_of(map: &LMap) -> (f64, f64) {
+    let c = map.get_center();
+    let num = |k: &str| Reflect::get(&c, &k.into()).ok().and_then(|v| v.as_f64()).unwrap_or(0.0);
+    (num("lat"), num("lng"))
+}
+
+/// Update the crosshair highlight once per animation frame while the map moves.
+fn schedule_hover(st: &Rc<MapState>) {
+    if !st.crosshair_on.get() || st.hover_pending.replace(true) {
+        return;
+    }
+    let st = st.clone();
+    request_animation_frame(move || {
+        st.hover_pending.set(false);
+        update_hover(&st);
+    });
+}
+
+/// Highlight the tree point under the crosshair (only drawn, never selected: a click or
+/// a tap still selects). The selected point keeps its own style.
+fn update_hover(st: &MapState) {
+    if st.mouse_hover.get() {
+        return;
+    }
+    if !st.crosshair_on.get() || st.map.get_zoom() < 19.0 {
+        return clear_hover(st);
+    }
+    let (lat, lng) = center_of(&st.map);
+    let found = {
+        let markers = st.point_markers.borrow();
+        let points: Vec<(i64, f64, f64)> = markers.iter().map(|(id, la, lo, _)| (*id, *la, *lo)).collect();
+        nearest_point(&points, lat, lng, st.map.get_zoom(), HOVER_REACH_PX)
+            .and_then(|(id, ..)| markers.iter().find(|m| m.0 == id).map(|m| (id, m.3.clone())))
+    };
+    set_hover(st, found);
+}
+
+/// Draw `found` as the one hovered point (or none), undoing the previous one.
+fn set_hover(st: &MapState, found: Option<(i64, Layer)>) {
+    let current = st.hover.borrow().as_ref().map(|(id, _)| *id);
+    if current == found.as_ref().map(|(id, _)| *id) {
+        return;
+    }
+    clear_hover(st);
+    if let Some((id, marker)) = found {
+        if !is_highlighted(st.highlight, id) {
+            marker.set_style(&style(HOVER_STYLE));
+            marker.set_radius(HOVER_RADIUS);
+            marker.bring_to_front();
+        }
+        *st.hover.borrow_mut() = Some((id, marker));
+    }
+}
+
+fn clear_hover(st: &MapState) {
+    if let Some((id, marker)) = st.hover.borrow_mut().take() {
+        if !is_highlighted(st.highlight, id) {
+            marker.set_style(&style(POINT_STYLE));
+            marker.set_radius(5.0);
+        }
+    }
+}
+
+/// True on devices with a real hover (mouse, trackpad). Touch screens fire `mouseover`
+/// on a tap but never `mouseout`, which would leave a point highlighted.
+fn can_hover() -> bool {
+    web_sys::window()
+        .and_then(|w| w.match_media("(hover: hover)").ok().flatten())
+        .is_some_and(|m| m.matches())
+}
+
+fn is_highlighted(h: Highlight, id: i64) -> bool {
+    h.with_value(|v| v.as_ref().map(|(i, _)| *i) == Some(id))
+}
+
+/// Position in Web Mercator pixels at `zoom` (256 px tiles), as Leaflet draws it.
+fn world_px(lat: f64, lng: f64, zoom: f64) -> (f64, f64) {
+    let size = 256.0 * 2f64.powf(zoom);
+    let s = lat.to_radians().sin();
+    let x = (lng + 180.0) / 360.0 * size;
+    let y = (0.5 - ((1.0 + s) / (1.0 - s)).ln() / (4.0 * std::f64::consts::PI)) * size;
+    (x, y)
+}
+
+/// The point closest on screen to `(lat, lng)` within `max_px`.
+fn nearest_point(points: &[(i64, f64, f64)], lat: f64, lng: f64, zoom: f64, max_px: f64) -> Option<(i64, f64, f64)> {
+    let (cx, cy) = world_px(lat, lng, zoom);
+    points
+        .iter()
+        .map(|&(id, plat, plng)| {
+            let (x, y) = world_px(plat, plng, zoom);
+            ((x - cx).hypot(y - cy), (id, plat, plng))
+        })
+        .filter(|(d, _)| *d <= max_px)
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map(|(_, p)| p)
 }
 
 fn load_localities(st: Rc<MapState>) {
@@ -863,8 +1377,8 @@ fn load_localities(st: Rc<MapState>) {
             geo_layer.add_to(&st.locality_layer);
         }
 
-        st.locality_layer.add_to(&st.map);
-        st.locality_labels.add_to(&st.map);
+        // Only shown at comuna zooms: the map may have opened on a saved close-up view.
+        toggle_layers_by_zoom(&st);
     });
 }
 
@@ -1049,10 +1563,28 @@ fn toggle_layers_by_zoom(st: &MapState) {
     }
 }
 
+/// A biodiversity record (`/records/bbox/` item or `/records/<id>/`) as the panel's tree.
+fn tree_from_record(record: &Value) -> Option<TreeRecord> {
+    let text = |v: &Value| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    Some(TreeRecord {
+        id: record["id"].as_i64()?,
+        common_name: text(&record["common_name"]),
+        scientific_name: text(&record["species"]["scientific_name"]).unwrap_or_else(|| "N/A".into()),
+        species_id: record["species"]["id"].as_i64(),
+        life_form: text(&record["species"]["life_form"]).unwrap_or_default(),
+        neighborhood: text(&record["neighborhood"]["name"]),
+        site: text(&record["site"]["name"]),
+        lat: record["latitude"].as_f64(),
+        lon: record["longitude"].as_f64(),
+    })
+}
+
 fn load_points_by_zoom(st: Rc<MapState>) {
     let zoom = st.map.get_zoom();
     if zoom < 19.0 {
         st.map.remove_layer(&st.point_layer);
+        st.point_markers.borrow_mut().clear();
+        clear_hover(&st);
         return;
     }
 
@@ -1078,6 +1610,10 @@ fn load_points_by_zoom(st: Rc<MapState>) {
         }
 
         st.point_layer.clear_layers();
+        st.point_markers.borrow_mut().clear();
+        st.hover.borrow_mut().take(); // its marker is gone
+        st.mouse_hover.set(false);
+        let mouse = can_hover();
 
         let Some(records) = data.as_array() else {
             return console_error("Error loading points:", "response is not an array");
@@ -1092,17 +1628,8 @@ fn load_points_by_zoom(st: Rc<MapState>) {
                 &style(POINT_STYLE),
             );
 
-            let Some(id) = record["id"].as_i64() else { continue };
-            let text = |v: &Value| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
-            let tree = TreeRecord {
-                id,
-                common_name: text(&record["common_name"]),
-                scientific_name: text(&record["species"]["scientific_name"]).unwrap_or_else(|| "N/A".into()),
-                species_id: record["species"]["id"].as_i64(),
-                life_form: text(&record["species"]["life_form"]).unwrap_or_default(),
-                neighborhood: text(&record["neighborhood"]["name"]),
-                site: text(&record["site"]["name"]),
-            };
+            let Some(tree) = tree_from_record(record) else { continue };
+            let id = tree.id;
 
             // Points are rebuilt on every pan/zoom: keep the selected one highlighted.
             if st.selected_tree.with_untracked(|t| t.as_ref().map(|t| t.id)) == Some(id) {
@@ -1110,18 +1637,38 @@ fn load_points_by_zoom(st: Rc<MapState>) {
             }
 
             let (selected_tree, h, m, tools) = (st.selected_tree, st.highlight, marker.clone(), st.tools);
+            let reveal = st.reveal.clone();
             marker.on("click", &js_fn1(move |_| {
                 if tools.is_drawing() {
                     return;
                 }
+                *reveal.borrow_mut() = Some(m.get_lat_lng());
                 highlight(h, id, &m);
                 selected_tree.try_set(Some(tree.clone()));
             }));
 
+            // Desktop: the point under the mouse stands out; only a click selects it.
+            if mouse {
+                let (over, out, m) = (st.clone(), st.clone(), marker.clone());
+                marker.on("mouseover", &js_fn1(move |_| {
+                    over.mouse_hover.set(true);
+                    set_hover(&over, Some((id, m.clone())));
+                }));
+                marker.on("mouseout", &js_fn1(move |_| {
+                    out.mouse_hover.set(false);
+                    clear_hover(&out);
+                    update_hover(&out);
+                }));
+            }
+
+            if let (Some(lat), Some(lon)) = (record["latitude"].as_f64(), record["longitude"].as_f64()) {
+                st.point_markers.borrow_mut().push((id, lat, lon, marker.clone()));
+            }
             marker.add_to(&st.point_layer);
         }
 
         st.point_layer.add_to(&st.map);
+        update_hover(&st);
     });
 }
 
@@ -1136,6 +1683,16 @@ mod tests {
         assert_eq!(fmt_thousands(6646), "6,646");
         assert_eq!(fmt_thousands(101228), "101,228");
         assert_eq!(fmt_thousands(1234567), "1,234,567");
+    }
+
+    #[test]
+    fn picks_the_nearest_result_dot_within_reach() {
+        // At zoom 16 one pixel is ~2.4 m (0.000021 deg) in Ibagué.
+        let pts = [(1, 4.4389, -75.2322), (2, 4.4389, -75.2321), (3, 4.45, -75.25)];
+        let near_2 = nearest_point(&pts, 4.4389, -75.23212, 16.0, 14.0);
+        assert_eq!(near_2.map(|p| p.0), Some(2));
+        assert_eq!(nearest_point(&pts, 4.43, -75.22, 16.0, 14.0), None);
+        assert_eq!(nearest_point(&[], 4.4389, -75.2322, 16.0, 14.0), None);
     }
 
     #[test]

@@ -86,6 +86,30 @@ impl Filters {
     }
 }
 
+/// What the inventory keeps while the user visits other pages: filters, page, selection
+/// and the open tree record (provided by the layout, see `workspace`).
+#[derive(Clone, Copy)]
+pub(crate) struct TreesState {
+    /// `draft` follows the inputs; `filters` is what was last sent to the API.
+    draft: RwSignal<Filters>,
+    filters: RwSignal<Filters>,
+    page: RwSignal<u64>,
+    selected: RwSignal<HashSet<i64>>,
+    open_tree: RwSignal<Option<i64>>,
+}
+
+impl TreesState {
+    pub(crate) fn provide() {
+        provide_context(TreesState {
+            draft: RwSignal::new(Filters::default()),
+            filters: RwSignal::new(Filters::default()),
+            page: RwSignal::new(1),
+            selected: RwSignal::new(HashSet::new()),
+            open_tree: RwSignal::new(None),
+        });
+    }
+}
+
 #[derive(Clone)]
 enum Load {
     Loading,
@@ -96,13 +120,8 @@ enum Load {
 #[component]
 pub fn Trees() -> impl IntoView {
     let i = I18n::use_ctx();
-    // `draft` follows the inputs; `filters` is what was last sent to the API.
-    let draft = RwSignal::new(Filters::default());
-    let filters = RwSignal::new(Filters::default());
-    let page = RwSignal::new(1u64);
+    let TreesState { draft, filters, page, selected, open_tree } = expect_context::<TreesState>();
     let data = RwSignal::new(Load::Loading);
-    let selected = RwSignal::new(HashSet::<i64>::new());
-    let open_tree = RwSignal::new(None::<i64>);
     let export_error = RwSignal::new(None::<String>);
     let exporting = RwSignal::new(false);
     // Ignores responses that arrive after a newer request was sent.
@@ -391,7 +410,15 @@ fn TreesTable(
                 </td>
                 <td class=TD>{r.date.clone().unwrap_or_else(|| "—".into())}</td>
                 <td class=TD>
-                    <button class="text-indigo-600 hover:text-indigo-900 font-medium" on:click=move |_| open_tree.set(Some(id))>{move || i.t("Ver", "View")}</button>
+                    // A yellow pill: the whole pill opens the record, not just the words.
+                    <button
+                        type="button"
+                        class="inline-flex items-center rounded-full bg-yellow-400 hover:bg-yellow-300 active:bg-yellow-500 px-4 py-1.5 text-sm font-semibold text-black underline underline-offset-2 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-600"
+                        aria-label=move || format!("{} {id}", i.t("Ver más del árbol", "More about tree"))
+                        on:click=move |_| open_tree.set(Some(id))
+                    >
+                        {move || i.t("Ver más", "See more")}
+                    </button>
                 </td>
             </tr>
         }
@@ -468,7 +495,7 @@ fn Pager(data: RwSignal<Load>, page: RwSignal<u64>) -> impl IntoView {
                     }
                 }}
             </p>
-            <nav class="flex items-center gap-2" aria-label=move || i.t("Paginación", "Pagination")>
+            <nav class="flex w-full sm:w-auto flex-wrap items-center justify-center gap-2" aria-label=move || i.t("Paginación", "Pagination")>
                 <button class=btn disabled={move || page.get() <= 1} on:click=move |_| go(1)>{move || i.t("Primera", "First")}</button>
                 <button class=btn disabled={move || page.get() <= 1} on:click=move |_| go(page.get_untracked() - 1)>{move || i.t("Anterior", "Previous")}</button>
                 <span class="text-sm text-gray-700 px-1">

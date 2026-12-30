@@ -18,6 +18,7 @@ use leptos::task::spawn_local;
 
 use crate::api::console_error;
 use crate::i18n::{I18n, pick};
+use crate::workspace::Workspace;
 use card::{ICON_BOOKMARK, SpeciesCard, SpeciesTable, svg};
 use modal::SpeciesModal;
 use model::{Catalog, Category, Filters, Species, fetch_all_species};
@@ -93,6 +94,19 @@ pub fn SpeciesCatalog() -> impl IntoView {
 
     Effect::new(move |_| ctx.saved.with(store_saved));
 
+    // A species the inventory's tree sheet asked for: its card opens once the catalog is in.
+    let workspace = Workspace::use_ctx();
+    Effect::new(move |_| {
+        state.with(|s| {
+            if let Load::Ready(all) = s
+                && let Some(id) = workspace.species_focus.try_update(Option::take).flatten()
+                && let Some(sp) = all.iter().find(|sp| sp.id == id)
+            {
+                ctx.selected.set(Some(sp.clone()));
+            }
+        });
+    });
+
     let filtered = Memo::new(move |_| {
         let f = ctx.filters.get();
         ctx.saved.with(|saved| {
@@ -135,7 +149,7 @@ pub fn SpeciesCatalog() -> impl IntoView {
     let saved_only = move || ctx.filters.with(|f| f.saved_only);
 
     view! {
-        <div class="flex flex-col h-full gap-4">
+        <div class="flex flex-col md:h-full gap-4">
             // Header
             <div class="bg-white rounded-lg shadow p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -194,9 +208,10 @@ pub fn SpeciesCatalog() -> impl IntoView {
                 }
                 .into_any(),
                 Load::Ready(all) => view! {
-                    <div class="flex flex-1 gap-4 min-h-0">
+                    // Phone: the filters (folded) above the results, and the whole page scrolls.
+                    <div class="flex flex-col md:flex-row flex-1 gap-4 md:min-h-0">
                         <FilterSidebar catalog=all.clone() ctx />
-                        <section class="flex-1 min-w-0 overflow-y-auto pr-1">
+                        <section class="flex-1 min-w-0 md:overflow-y-auto md:pr-1">
                             <ResultsBar total=all.len() shown=Signal::derive(move || filtered.with(Vec::len)) ctx />
                             <Show
                                 when=move || !filtered.with(Vec::is_empty)

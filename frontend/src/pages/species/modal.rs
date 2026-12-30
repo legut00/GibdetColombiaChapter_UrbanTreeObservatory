@@ -6,10 +6,10 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 
 use super::card::{
-    BookmarkButton, ILLUSTRATION_BG, NAME_BAR, SCI_BAR, illustration_img, plate_credit, flower_swatch, group_tag, iucn_badge, life_form_icon,
+    BookmarkButton, ILLUSTRATION_BG, NAME_BAR, SCI_BAR, illustration_img, plate_credit, flower_swatch, group_tags, iucn_badge, life_form_icon,
     photo_placeholder, svg,
 };
-use super::model::{self, ManualEntry, Species, TRAITS};
+use super::model::{self, ManualEntry, Species, PARK_TRAITS, TRAITS};
 use super::{Ctx, ICON_X};
 use crate::api::console_error;
 use crate::i18n::{Lang, pick};
@@ -73,7 +73,7 @@ pub(super) fn SpeciesModal(species: Arc<Species>, ctx: Ctx, l: Lang) -> impl Int
     };
 
     view! {
-        <div class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" on:click=move |_| close()>
+        <div class="fixed inset-0 z-[1400] bg-black/50 flex items-center justify-center p-4" on:click=move |_| close()>
             <div
                 class="bg-white rounded-lg shadow-xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-5 space-y-4"
                 role="dialog"
@@ -86,7 +86,7 @@ pub(super) fn SpeciesModal(species: Arc<Species>, ctx: Ctx, l: Lang) -> impl Int
                         <h2 class="flex-1 min-w-0 text-center text-2xl font-bold text-gray-900 truncate py-1">
                             {common.unwrap_or_else(|| "—".into())}
                         </h2>
-                        {group_tag(l, s.group())}
+                        {group_tags(l, &s)}
                     </div>
                     <BookmarkButton id=s.id ctx />
                     <button class="p-1 rounded hover:bg-black/10 text-gray-700" title=t("Cerrar", "Close") on:click=move |_| close()>
@@ -135,30 +135,53 @@ pub(super) fn SpeciesModal(species: Arc<Species>, ctx: Ctx, l: Lang) -> impl Int
 
                 {move || manual.get().map(|m| manual_section(l, m))}
 
-                <div>
-                    <h4 class=format!("{LABEL} mb-2")>
-                        {match s.group() {
-                            Some(g) => pick(l, format!("Grupo funcional {g} — rasgos"), format!("Functional group {g} — traits")),
-                            None => t("Rasgos del grupo funcional", "Functional-group traits").to_string(),
-                        }}
-                    </h4>
-                    {if s.functional_group.is_some() {
-                        view! {
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                                {TRAITS.iter().map(|(ty, es, en)| view! {
+                {
+                    // Núñez-Florez et al. (2019): street groups 1-10 and park groups 11-18.
+                    let block = |title: String, place: &'static str, list: &'static [(&'static str, &'static str, &'static str)], value: Box<dyn Fn(&str) -> String>| view! {
+                        <div>
+                            <h4 class=format!("{LABEL} mb-1")>{title}</h4>
+                            <p class="mb-2 text-xs text-gray-500">{place}</p>
+                            <div class=if list.len() == 4 { "grid grid-cols-2 sm:grid-cols-4 gap-3" } else { "grid grid-cols-2 sm:grid-cols-3 gap-3" }>
+                                {list.iter().map(|(ty, es, en)| view! {
                                     <div class="rounded-lg border border-gray-200 px-3 py-2">
                                         <div class="text-xs text-gray-500">{t(es, en)}</div>
-                                        <div class="text-lg font-semibold text-gray-900">{s.trait_value(ty)}</div>
+                                        <div class="text-lg font-semibold text-gray-900">{value(ty)}</div>
                                     </div>
                                 }).collect_view()}
                             </div>
-                            <p class="mt-2 text-xs text-gray-400">{t("Los rangos son los valores registrados para el grupo funcional de la especie.", "Ranges are the values recorded for the species' functional group.")}</p>
-                        }
-                        .into_any()
-                    } else {
-                        view! { <p class="text-sm text-gray-400 italic">{t("Esta especie aún no tiene grupo funcional asignado.", "This species has no functional group assigned yet.")}</p> }.into_any()
-                    }}
-                </div>
+                        </div>
+                    };
+                    let street = s.group().map(|g| {
+                        let sp = s.clone();
+                        block(
+                            pick(l, format!("Grupo funcional {g} — rasgos"), format!("Functional group {g} — traits")),
+                            t("Para andenes, separadores y antejardines (grupos 1–10).", "For sidewalks, median strips and front yards (groups 1–10)."),
+                            &TRAITS,
+                            Box::new(move |ty| sp.trait_value(ty)),
+                        )
+                    });
+                    let park = s.park_group().map(|g| {
+                        let sp = s.clone();
+                        block(
+                            pick(l, format!("Grupo funcional {g} — rasgos"), format!("Functional group {g} — traits")),
+                            t("Para parques y rondas de quebradas (grupos 11–18).", "For parks and stream shores (groups 11–18)."),
+                            &PARK_TRAITS,
+                            Box::new(move |ty| sp.park_trait_value(ty)),
+                        )
+                    });
+                    let none = street.is_none() && park.is_none();
+                    view! {
+                        <div class="space-y-4">
+                            {street}
+                            {park}
+                            {if none {
+                                view! { <p class="text-sm text-gray-400 italic">{t("Esta especie aún no tiene grupo funcional asignado.", "This species has no functional group assigned yet.")}</p> }.into_any()
+                            } else {
+                                view! { <p class="text-xs text-gray-400">{t("Rangos (mínimo – máximo) del grupo funcional según Núñez-Florez et al. (2019); los índices van de 0 a 100.", "Ranges (minimum – maximum) of the functional group after Núñez-Florez et al. (2019); the indices run from 0 to 100.")}</p> }.into_any()
+                            }}
+                        </div>
+                    }
+                }
 
                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-4">
                     <div class="flex flex-wrap gap-2">

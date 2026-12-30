@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use wasm_bindgen::JsCast;
 
-use super::model::{self, Species, TRAITS};
+use super::model::{self, Species, PARK_TRAITS, TRAITS};
 use crate::api::console_error;
 use crate::i18n::Lang;
 
-const HEADER: &str = "common_name,scientific_name,accepted_scientific_name,family,genus,life_form,origin,iucn_status,canopy_shape,flower_color,functional_group,carbon_sequestration_pct,shade_index,canopy_diameter_m,max_height_m,gbif_url";
+const HEADER: &str = "common_name,scientific_name,accepted_scientific_name,family,genus,life_form,origin,iucn_status,canopy_shape,flower_color,functional_group,park_functional_group,carbon_sequestration_index,shade_index,canopy_diameter_m,max_height_m,park_biodiversity_conservation_index,park_carbon_sequestration_index,park_shade_index,park_canopy_diameter_m,park_pubescence,gbif_url";
 
 fn field(s: &str) -> String {
     if s.contains([',', '"', '\n', '\r']) {
@@ -35,11 +35,11 @@ pub fn to_csv(l: Lang, rows: &[Arc<Species>]) -> String {
             model::canopy_label(l, &s.canopy_shape).into(),
             model::flower_label(l, &s.flower_color).into(),
             s.group().map(|g| g.to_string()).unwrap_or_default(),
+            s.park_group().map(|g| g.to_string()).unwrap_or_default(),
         ];
-        cols.extend(TRAITS.iter().map(|(ty, ..)| {
-            let v = s.trait_value(ty);
-            if v == "—" { String::new() } else { v.replace(" – ", "-") }
-        }));
+        let plain = |v: String| if v == "—" { String::new() } else { v.replace(" – ", "-") };
+        cols.extend(TRAITS.iter().map(|(ty, ..)| plain(s.trait_value(ty))));
+        cols.extend(PARK_TRAITS.iter().map(|(ty, ..)| plain(s.park_trait_value(ty))));
         cols.push(s.gbif_url.clone().unwrap_or_default());
         out.push_str(&cols.iter().map(|c| field(c)).collect::<Vec<_>>().join(","));
         out.push_str("\r\n");

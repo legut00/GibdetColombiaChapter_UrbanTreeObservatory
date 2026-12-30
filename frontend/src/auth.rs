@@ -20,6 +20,10 @@ pub struct User {
     pub username: String,
     pub name: String,
     pub is_staff: bool,
+    /// May send field proposals (`fieldwork.add_fieldproposal`; the server checks it again).
+    pub can_edit_in_field: bool,
+    /// May approve field proposals (review tray in Reports; checked again by the server).
+    pub can_approve_field: bool,
 }
 
 impl User {
@@ -57,7 +61,16 @@ impl Auth {
         expect_context::<Auth>()
     }
 
+    /// Logged-in user who may edit trees in the field (tracked).
+    pub fn can_edit_in_field(self) -> bool {
+        self.user.with(|u| u.as_ref().is_some_and(|u| u.can_edit_in_field))
+    }
+
     /// Staff user logged in (tracked).
+    pub fn can_approve_field(self) -> bool {
+        self.user.with(|u| u.as_ref().is_some_and(|u| u.can_approve_field))
+    }
+
     pub fn is_staff(self) -> bool {
         self.user.with(|u| u.as_ref().is_some_and(|u| u.is_staff))
     }
@@ -147,6 +160,8 @@ async fn send_with_token(
 ) -> Result<Response, String> {
     let builder = match method {
         "POST" => Request::post(url),
+        "PUT" => Request::put(url),
+        "DELETE" => Request::delete(url),
         _ => Request::get(url),
     };
     let builder = match token(ACCESS_KEY) {
@@ -192,6 +207,8 @@ async fn fetch_me() -> Result<User, String> {
         username: v["username"].as_str().unwrap_or_default().to_string(),
         name: v["name"].as_str().unwrap_or_default().to_string(),
         is_staff: v["is_staff"].as_bool().unwrap_or(false),
+        can_edit_in_field: v["can_edit_in_field"].as_bool().unwrap_or(false),
+        can_approve_field: v["can_approve_field"].as_bool().unwrap_or(false),
     })
 }
 
@@ -336,6 +353,12 @@ pub fn UserMenu(button_class: &'static str) -> impl IntoView {
                             <a href="/reports" class="block rounded-md px-2 py-1.5 text-sm text-gray-700 hover:bg-primary-50"
                                 on:click=move |_| open.set(false)>
                                 {move || i.t("Reportes: actualizar datos", "Reports: update data")}
+                            </a>
+                        </Show>
+                        <Show when=move || !auth.is_staff() && auth.can_edit_in_field()>
+                            <a href="/reports" class="block rounded-md px-2 py-1.5 text-sm text-gray-700 hover:bg-primary-50"
+                                on:click=move |_| open.set(false)>
+                                {move || i.t("Mis envíos", "My submissions")}
                             </a>
                         </Show>
                         <button type="button" class="mt-1 block w-full rounded-md px-2 py-1.5 text-left text-sm text-red-700 hover:bg-red-50"

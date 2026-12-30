@@ -7,6 +7,8 @@ mod i18n;
 mod interop;
 mod layout;
 mod pages;
+mod viewer;
+mod workspace;
 
 fn main() {
     console_error_panic_hook::set_once();

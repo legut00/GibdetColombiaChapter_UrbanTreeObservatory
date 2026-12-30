@@ -14,6 +14,10 @@ use crate::auth::{Auth, LoginForm};
 use crate::i18n::{I18n, Lang, pick};
 use crate::pages::trees::export::save_bytes;
 
+use super::reports_field::FieldReview;
+use super::reports_activity::TeamActivity;
+use super::reports_mine::MySubmissions;
+
 const ACCEPT: &str = ".xlsx,.csv,.zip,.geojson,.json";
 const MAX_BYTES: f64 = 20.0 * 1024.0 * 1024.0;
 
@@ -67,8 +71,18 @@ pub fn Reports() -> impl IntoView {
             when=move || auth.ready.get()
             fallback=move || view! { <div class=CARD><p class="text-sm text-gray-500">{move || i.t("Cargando…", "Loading…")}</p></div> }
         >
-            <Show when=move || auth.is_staff() fallback=SignInCard>
-                <Uploads />
+            <Show when=move || auth.is_staff() || auth.can_edit_in_field() fallback=SignInCard>
+                <Show when=move || auth.can_approve_field()>
+                    <FieldReview />
+                    <TeamActivity />
+                </Show>
+                // The field team (who sends but does not approve): their own submissions.
+                <Show when=move || auth.can_edit_in_field() && !auth.can_approve_field()>
+                    <MySubmissions />
+                </Show>
+                <Show when=move || auth.is_staff()>
+                    <Uploads />
+                </Show>
             </Show>
         </Show>
     }
@@ -606,7 +620,7 @@ fn History(history: RwSignal<Vec<Value>>) -> impl IntoView {
 }
 
 /// `2026-11-18T19:52:01.123Z` -> `2026-11-18 14:52` in the browser's time zone.
-fn short_datetime(iso: &str) -> String {
+pub(crate) fn short_datetime(iso: &str) -> String {
     let date = js_sys::Date::new(&wasm_bindgen::JsValue::from_str(iso));
     if date.get_time().is_nan() {
         return iso.chars().take(16).collect::<String>().replace('T', " ");

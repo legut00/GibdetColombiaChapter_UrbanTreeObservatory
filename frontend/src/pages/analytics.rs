@@ -1,4 +1,5 @@
-//! Analytics page: urban forest indicators computed from the census in PostGIS
+//! Analysis page: the census overview (`dashboard::DashboardSection`) followed by the urban
+//! forest indicators computed from the census in PostGIS
 //! (`GET /api/v1/reports/analytics/`). Each block answers one management question:
 //! diversity (10-20-30 rule), origin, size structure, density per comuna, health by
 //! species and threatened species.
@@ -11,6 +12,7 @@ use leptos::task::spawn_local;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::dashboard::DashboardSection;
 use super::shared::{HEALTH, health_label};
 use crate::api::{API_BASE, console_error, fmt_thousands, get_json};
 use crate::interop::chart::chart_by_id;
@@ -157,8 +159,19 @@ fn bar_dataset(label: &str, data: Vec<Value>, color: &str) -> Value {
 // Page
 // ---------------------------------------------------------------------------
 
+/// The Analysis page: first the overview (the former dashboard), then the indicators.
 #[component]
 pub fn Analytics() -> impl IntoView {
+    view! {
+        <div class="block w-full">
+            <DashboardSection />
+            <IndicatorsSection />
+        </div>
+    }
+}
+
+#[component]
+fn IndicatorsSection() -> impl IntoView {
     let i = I18n::use_ctx();
     let state = RwSignal::new(Load::Loading);
     let load = move || {
@@ -198,7 +211,7 @@ pub fn Analytics() -> impl IntoView {
         <div node_ref=root class="block w-full">
             <div class="p-6 space-y-6">
                 <div>
-                    <h1 class="text-2xl font-bold text-green-700">{move || i.t("Análisis del bosque urbano", "Urban Forest Analysis")}</h1>
+                    <h2 class="text-2xl font-bold text-green-700">{move || i.t("Indicadores del bosque urbano", "Urban Forest Indicators")}</h2>
                     <p class="mt-1 text-gray-600">
                         {move || i.t(
                             "Indicadores calculados a partir del censo arbóreo de Cortolima en Ibagué (2014–2017), almacenado en PostGIS.",

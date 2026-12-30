@@ -6,15 +6,19 @@
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use leptos_router::hooks::use_navigate;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::super::shared::{health_badge, health_label};
+use super::super::species::card::{ILLUSTRATION_BG, illustration_img, plate_credit};
 use super::super::species::model::{self, fmt_num};
+use super::super::tree_panel::{open_photo, tree_photos};
 use super::inventory_url;
-use super::minimap::MiniMap;
+use super::minimap::{LINK_BTN, MiniMap};
 use crate::api::{console_error, get_json};
 use crate::i18n::{I18n, Lang, pick};
+use crate::workspace::Workspace;
 
 const SECTION: &str = "text-sm font-semibold text-gray-900 uppercase tracking-wider border-b border-gray-200 pb-1 mb-2";
 const DT: &str = "text-xs font-medium text-gray-500";
@@ -78,6 +82,8 @@ struct Metric {
 
 #[derive(Clone, Deserialize)]
 struct SpeciesInfo {
+    #[serde(default)]
+    id: Option<i64>,
     scientific_name: String,
     accepted_scientific_name: Option<String>,
     family: String,
@@ -188,7 +194,7 @@ pub(super) fn TreeDetail(id: i64, on_close: Callback<()>) -> impl IntoView {
         // Closes only when the press also started on the backdrop: dragging the mini map and
         // releasing outside the dialog must not close it.
         <div
-            class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+            class="fixed inset-0 z-[1400] bg-black/50 flex items-center justify-center p-4"
             on:mousedown=move |ev| pressed_backdrop.set(is_self(&ev))
             on:click=move |ev| {
                 if pressed_backdrop.get_untracked() && is_self(&ev) {
@@ -262,7 +268,8 @@ fn tree_view(l: Lang, t: Tree) -> impl IntoView {
             </div>
 
             <div class="grid gap-6 md:grid-cols-2">
-                <section>
+                // The image sits at the bottom, level with the mini map.
+                <section class="flex flex-col">
                     <h3 class=SECTION>{tr("Especie", "Species")}</h3>
                     <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
                         {fact(tr("Familia", "Family"), s.family.clone())}
@@ -271,6 +278,10 @@ fn tree_view(l: Lang, t: Tree) -> impl IntoView {
                         {fact(tr("Origen", "Origin"), capitalize(&s.origin))}
                         {accepted.map(|a| view! { <div class="col-span-2">{fact(tr("Nombre aceptado", "Accepted name"), a)}</div> })}
                     </dl>
+                    <div class="mt-auto pt-3">
+                        <TreeImage id=t.id scientific_name=s.scientific_name.clone() l />
+                        {s.id.map(|species| view! { <SpeciesLink species l /> })}
+                    </div>
                 </section>
                 <section>
                     <h3 class=SECTION>{tr("Ubicación y registro", "Location & record")}</h3>
@@ -285,7 +296,7 @@ fn tree_view(l: Lang, t: Tree) -> impl IntoView {
                     </dl>
                     <div class="mt-3">
                         {match position {
-                            Some((lat, lon)) => view! { <MiniMap lat lon l /> }.into_any(),
+                            Some((lat, lon)) => view! { <MiniMap id=t.id lat lon l /> }.into_any(),
                             None => view! {
                                 <p class="text-sm text-gray-500">{tr("Este árbol no tiene coordenadas.", "This tree has no coordinates.")}</p>
                             }.into_any(),
@@ -313,6 +324,71 @@ fn tree_view(l: Lang, t: Tree) -> impl IntoView {
                 }.into_any(),
             }}
         </div>
+    }
+}
+
+/// The tree's look, beside the mini map: its field photo when it has approved ones (more
+/// photos as thumbnails), else its species' plate; nothing when there is neither. A click
+/// opens it large.
+#[component]
+fn TreeImage(id: i64, scientific_name: String, l: Lang) -> impl IntoView {
+    let tr = move |es: &'static str, en: &'static str| pick(l, es, en);
+    // `None` while the photos load (then the space stays empty, no flash of the plate).
+    let photos = RwSignal::new(None::<Vec<String>>);
+    spawn_local(async move {
+        photos.try_set(Some(tree_photos(id).await));
+    });
+    let plate = model::plate_for(&scientific_name);
+    let caption = "text-xs text-gray-500 mb-1";
+    move || match photos.get() {
+        None => view! { <div class="h-64"></div> }.into_any(),
+        Some(list) if !list.is_empty() => {
+            let first = list[0].clone();
+            let rest: Vec<String> = list[1..].to_vec();
+            view! {
+                <p class=caption>{tr("Foto de campo", "Field photo")}</p>
+                <div class="h-64 rounded-lg overflow-hidden border border-gray-300 bg-gray-100">
+                    <img src=first.clone() alt=tr("Foto del árbol", "Tree photo") title=tr("Clic para ampliar", "Click to enlarge")
+                        class="h-full w-full object-cover cursor-zoom-in" on:click=open_photo(l, first) />
+                </div>
+                {(!rest.is_empty()).then(|| view! {
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        {rest.into_iter().map(|src| view! {
+                            <img src=src.clone() alt=tr("Foto del árbol", "Tree photo") loading="lazy" title=tr("Clic para ampliar", "Click to enlarge")
+                                class="h-14 w-14 object-cover rounded border border-gray-300 cursor-zoom-in" on:click=open_photo(l, src) />
+                        }).collect_view()}
+                    </div>
+                })}
+            }
+            .into_any()
+        }
+        Some(_) => match plate {
+            Some(p) => view! {
+                <div class=caption>{plate_credit(l, p)}</div>
+                <div class=format!("relative h-64 rounded-lg overflow-hidden border border-gray-300 flex items-center justify-center {ILLUSTRATION_BG}")>
+                    {illustration_img(l, p.src(), &scientific_name)}
+                </div>
+            }
+            .into_any(),
+            None => ().into_any(),
+        },
+    }
+}
+
+/// Below the tree's image: opens its species' card in the catalog, for what is known of the
+/// species beyond this tree. The inventory keeps this sheet open for the way back.
+#[component]
+fn SpeciesLink(species: i64, l: Lang) -> impl IntoView {
+    let workspace = Workspace::use_ctx();
+    let navigate = use_navigate();
+    let open = move |_| {
+        workspace.species_focus.set(Some(species));
+        navigate("/species", Default::default());
+    };
+    view! {
+        <button type="button" class=LINK_BTN on:click=open>
+            {pick(l, "Ver la especie en el catálogo →", "Show the species in the catalog →")}
+        </button>
     }
 }
 

@@ -12,10 +12,12 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use serde::Deserialize;
 
+use super::map_edit::EditActions;
 use super::species::card::{ILLUSTRATION_BG, illustration_img, photo_placeholder, plate_credit};
 use super::species::model::{self, Species, fmt_num};
 use crate::api::{API_BASE, console_error, get_json};
-use crate::i18n::I18n;
+use crate::i18n::{I18n, Lang, pick};
+use crate::viewer::{Viewer, ViewerItem};
 
 /// What the map knows about a point before any extra request.
 #[derive(Clone, PartialEq)]
@@ -27,6 +29,9 @@ pub struct TreeRecord {
     pub life_form: String,
     pub neighborhood: Option<String>,
     pub site: Option<String>,
+    /// Location of the point (for moving it in field editing).
+    pub lat: Option<f64>,
+    pub lon: Option<f64>,
 }
 
 #[derive(Clone)]
@@ -130,11 +135,14 @@ fn fetch_measures(record_id: i64, out: RwSignal<Load<Measures>>) {
     });
 }
 
-const TD: &str = "border border-gray-900 px-2 py-1.5 text-center align-middle";
+// Attribute rows: name on the left (dark, bold), value on the right (green), thin lines.
+const TH: &str = "w-[46%] py-2.5 pr-3 text-left align-top text-[0.95rem] font-bold leading-tight text-gray-900";
+const TD: &str = "py-2.5 align-top text-[0.95rem] leading-tight text-primary-700 tabular-nums";
 
 #[component]
 pub fn TreePanel(tree: TreeRecord, on_close: Callback<()>) -> impl IntoView {
     let i = I18n::use_ctx();
+    let edit_tree = tree.clone();
     let species = RwSignal::new(Load::<Arc<Species>>::Loading);
     let measures = RwSignal::new(Load::<Measures>::Loading);
     let services = RwSignal::new(Load::<Services>::Loading);
@@ -153,18 +161,20 @@ pub fn TreePanel(tree: TreeRecord, on_close: Callback<()>) -> impl IntoView {
             Load::Failed => "—".to_string(),
         })
     };
-    let from_measures = move |f: fn(&Measures) -> Option<f64>| {
+    // A number with its unit: "35 cm".
+    let with_unit = |v: Option<f64>, unit: &str| v.map(|x| format!("{} {unit}", fmt_num(x))).unwrap_or_else(|| "—".into());
+    let from_measures = move |f: fn(&Measures) -> Option<f64>, unit: &'static str| {
         move || measures.with(|m| match m {
             Load::Loading => "…".to_string(),
-            Load::Ready(m) => f(m).map(fmt_num).unwrap_or_else(|| "—".into()),
+            Load::Ready(m) => with_unit(f(m), unit),
             Load::Failed => "—".to_string(),
         })
     };
 
-    let from_services = move |f: fn(&Services) -> Option<f64>| {
+    let from_services = move |f: fn(&Services) -> Option<f64>, unit: &'static str| {
         move || services.with(|s| match s {
             Load::Loading => "…".to_string(),
-            Load::Ready(s) => f(s).map(fmt_num).unwrap_or_else(|| "—".into()),
+            Load::Ready(s) => with_unit(f(s), unit),
             Load::Failed => "—".to_string(),
         })
     };
@@ -241,8 +251,8 @@ pub fn TreePanel(tree: TreeRecord, on_close: Callback<()>) -> impl IntoView {
 
     let row = move |es: &'static str, en: &'static str, value: AnyView| {
         view! {
-            <tr>
-                <th class=format!("{TD} font-normal w-1/2")>{move || i.t(es, en)}</th>
+            <tr class="border-b border-gray-200">
+                <th scope="row" class=TH>{move || i.t(es, en)}</th>
                 <td class=TD>{value}</td>
             </tr>
         }
@@ -279,25 +289,88 @@ pub fn TreePanel(tree: TreeRecord, on_close: Callback<()>) -> impl IntoView {
 
             {iucn}
 
-            <table class="w-full border-collapse text-sm text-gray-900">
+            <table class="w-full border-collapse">
                 <tbody>
-                    {row("Id", "Id", tree.id.to_string().into_any())}
+                    {row("Código del árbol", "Tree ID", tree.id.to_string().into_any())}
                     {row("Familia", "Family", from_species(|s| s.family().to_string()).into_any())}
                     {row("Forma de vida", "Life form", {
                         let code = tree.life_form.clone();
                         (move || model::life_form_label(i.lang(), &code)).into_any()
                     })}
-                    {row("Diámetro (cm)", "Diameter (cm)", from_measures(|m| m.dbh_cm).into_any())}
-                    {row("Altura total (m)", "Total height (m)", from_measures(|m| m.height_m).into_any())}
-                    {row("Carbono almacenado (kg C)", "Stored carbon (kg C)", from_services(|s| s.carbon_kg).into_any())}
-                    {row("Lluvia interceptada (m³/año)", "Intercepted rain (m³/year)", from_services(|s| s.rain_interception_m3).into_any())}
+                    {row("Diámetro (DAP)", "Trunk diameter (DBH)", from_measures(|m| m.dbh_cm, "cm").into_any())}
+                    {row("Altura total", "Total height", from_measures(|m| m.height_m, "m").into_any())}
+                    {row("Carbono almacenado", "Stored carbon", from_services(|s| s.carbon_kg, "kg C").into_any())}
+                    {row("Lluvia interceptada", "Intercepted rain", {
+                        let per_year = from_services(|s| s.rain_interception_m3, "m³");
+                        (move || {
+                            let v = per_year();
+                            if v.ends_with("m³") { format!("{v}{}", i.t("/año", "/year")) } else { v }
+                        })
+                        .into_any()
+                    })}
                     {row("Barrio", "Neighborhood", place(tree.neighborhood.clone()).into_any())}
                     {row("Sitio", "Site", place(tree.site.clone()).into_any())}
                 </tbody>
             </table>
 
+            // "Edit record", for field editors: a row under the attributes.
+            <div class="-mt-3">
+                <EditActions tree=edit_tree />
+            </div>
+
             {links}
+
+            <TreePhotos tree_id=tree.id />
         </div>
+    }
+}
+
+/// URLs of the tree's approved field photos (empty when it has none or on error).
+pub(crate) async fn tree_photos(tree_id: i64) -> Vec<String> {
+    let url = format!("{API_BASE}/api/v1/fieldwork/tree-photos/?record={tree_id}");
+    match get_json(&url).await {
+        Ok(v) => v
+            .as_array()
+            .map(|a| a.iter().filter_map(|p| p["path"].as_str().map(|path| format!("{API_BASE}{path}"))).collect())
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Opens a tree photo in the lightbox.
+pub(crate) fn open_photo(l: Lang, src: String) -> impl Fn(leptos::ev::MouseEvent) + Clone + 'static {
+    let viewer = Viewer::use_ctx();
+    move |ev: leptos::ev::MouseEvent| {
+        if let Some(v) = viewer {
+            ev.stop_propagation();
+            v.open(ViewerItem { src: src.clone(), alt: pick(l, "Foto del árbol", "Tree photo").into() });
+        }
+    }
+}
+
+/// Approved field photos of the tree, under the links; nothing when it has none. A click
+/// opens one large.
+#[component]
+fn TreePhotos(tree_id: i64) -> impl IntoView {
+    let i = I18n::use_ctx();
+    let photos = RwSignal::new(Vec::<String>::new());
+    spawn_local(async move {
+        photos.try_set(tree_photos(tree_id).await);
+    });
+    move || {
+        let list = photos.get();
+        (!list.is_empty()).then(|| {
+            view! {
+                <div class="space-y-2">
+                    {list.into_iter().map(|src| view! {
+                        <img src=src.clone() alt=move || i.t("Foto del árbol", "Tree photo") loading="lazy"
+                            title=move || i.t("Clic para ampliar", "Click to enlarge")
+                            class="w-full max-h-80 object-cover rounded border-2 border-gray-900 cursor-zoom-in"
+                            on:click=open_photo(i.lang_untracked(), src) />
+                    }).collect_view()}
+                </div>
+            }
+        })
     }
 }
 

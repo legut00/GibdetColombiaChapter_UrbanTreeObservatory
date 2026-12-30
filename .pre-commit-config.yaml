@@ -25,6 +25,8 @@ repos:
       - id: check-case-conflict
       - id: check-docstring-first
       - id: check-added-large-files
+        # The large copies of the observatory's own plates (lightbox zoom) are ~0.5-1 MB.
+        exclude: ^frontend/public/assets/species/full/
 
   - repo: https://github.com/adamchainz/django-upgrade
     rev: 1.23.1

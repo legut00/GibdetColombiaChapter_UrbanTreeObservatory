@@ -47,3 +47,414 @@
 .neighborhood-label .statistics {
   font-size: 13px;
 }
+
+/*
+ * About page logo as an amphibian eye (inline SVG: src/pages/logo_eye.svg).
+ * `data-anim` and `data-mood` on `.eye` (set from LogoEye in about.rs) pick the animation.
+ * The lids are drawn closed in the SVG; at rest they peek in from the top and bottom edges.
+ * Only transforms and opacity move, so the browser never has to repaint the layers.
+ * Timings follow the hand-drawn templates (plantillas_ojo_nuevo).
+ */
+.eye {
+  --irritation: 0;
+  position: relative;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.eye-art,
+.eye-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* A static shadow on the box (a filter on the SVG would repaint every frame). */
+.eye { border-radius: 9999px; box-shadow: 0 3px 8px rgba(22, 64, 38, 0.16); }
+
+.eye-lid,
+.eye-pupil,
+.eye-pupil {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* The lids tilt (squint, flinch, angry) about the middle of their own rim. Their fill box runs far
+   beyond the eye (the paths extend to y = -400 / 500), so a fill-box centre would sit ~220 units
+   away and any rotate would swing the lid sideways out of the eye. */
+.eye-lid-top { transform-box: view-box; transform-origin: 50px 51.5px; }
+.eye-lid-bottom { transform-box: view-box; transform-origin: 50px 48.5px; }
+
+/* At rest the lids wait outside the eye, out of sight. */
+.eye-lid-top { transform: translateY(-58px); }
+.eye-lid-bottom { transform: translateY(58px); }
+.eye-lid-top .eye-lid-shape { transform-box: view-box; transform-origin: 50px 51.5px; }
+.eye-lid-bottom .eye-lid-shape { transform-box: view-box; transform-origin: 50px 48.5px; }
+.eye-lid-shape path { vector-effect: non-scaling-stroke; }
+/* Closed and still (asleep, shut, spinning away): flat lids meeting in the middle. */
+.eye:is([data-mood="asleep"], [data-mood="shut"], [data-mood="spin"]) .eye-lid { transform: translateY(0); }
+.eye:is([data-mood="asleep"], [data-mood="shut"], [data-mood="spin"]) .eye-lid-shape { transform: scaleY(0.15); }
+
+.eye[data-anim="idle"] .eye-lid-top { animation: lid-top-idle 1.1s both; }
+.eye[data-anim="idle"] .eye-lid-top .eye-lid-shape { animation: shape-top-idle 1.1s both; }
+@keyframes lid-top-idle {
+  0% { transform: translateY(-58px); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  23% { transform: translateY(-18px); animation-timing-function: ease-in; }
+  40% { transform: translateY(44px); }
+  55% { transform: translateY(50px); animation-timing-function: cubic-bezier(.4,0,.6,1); }
+  73% { transform: translateY(2px); animation-timing-function: ease-out; }
+  90% { transform: translateY(-60px); animation-timing-function: ease-in-out; }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-idle {
+  0% { transform: scaleY(1); animation-timing-function: cubic-bezier(.5,0,.9,.6); }
+  23% { transform: scaleY(1); animation-timing-function: ease-in; }
+  40% { transform: scaleY(1); }
+  55% { transform: scaleY(1); animation-timing-function: cubic-bezier(.4,0,.6,1); }
+  73% { transform: scaleY(1); animation-timing-function: ease-out; }
+  90% { transform: scaleY(1); animation-timing-function: ease-in-out; }
+  100% { transform: scaleY(1); }
+}
+
+.eye[data-anim="blink"] .eye-lid-top { animation: lid-top-blink 0.6s both; }
+.eye[data-anim="blink"] .eye-lid-top .eye-lid-shape { animation: shape-top-blink 0.6s both; }
+@keyframes lid-top-blink {
+  0% { transform: translateY(-58px); animation-timing-function: ease-in; }
+  25% { transform: translateY(-19px); }
+  33% { transform: translateY(-7px); }
+  45%, 58% { transform: translateY(0px); animation-timing-function: ease-out; }
+  70% { transform: translateY(-8px); }
+  83% { transform: translateY(-29px); }
+  92% { transform: translateY(-60px); }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-blink {
+  0% { transform: scaleY(1); animation-timing-function: ease-in; }
+  25% { transform: scaleY(0.8); }
+  33% { transform: scaleY(0.5); }
+  45%, 58% { transform: scaleY(0.15); animation-timing-function: ease-out; }
+  70% { transform: scaleY(0.55); }
+  83% { transform: scaleY(0.9); }
+  92% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.eye[data-anim="blink"] .eye-lid-bottom { animation: lid-bottom-blink 0.6s both; }
+.eye[data-anim="blink"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-blink 0.6s both; }
+@keyframes lid-bottom-blink {
+  0% { transform: translateY(58px); animation-timing-function: ease-in; }
+  25% { transform: translateY(21px); }
+  33% { transform: translateY(7px); }
+  45%, 58% { transform: translateY(0px); animation-timing-function: ease-out; }
+  70% { transform: translateY(8px); }
+  83% { transform: translateY(31px); }
+  92% { transform: translateY(60px); }
+  100% { transform: translateY(58px); }
+}
+@keyframes shape-bottom-blink {
+  0% { transform: scaleY(1); animation-timing-function: ease-in; }
+  25% { transform: scaleY(0.8); }
+  33% { transform: scaleY(0.5); }
+  45%, 58% { transform: scaleY(0.15); animation-timing-function: ease-out; }
+  70% { transform: scaleY(0.55); }
+  83% { transform: scaleY(0.9); }
+  92% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+.eye[data-anim="squint"] .eye-lid-top { animation: lid-top-squint 1.8s both; }
+.eye[data-anim="squint"] .eye-lid-top .eye-lid-shape { animation: shape-top-squint 1.8s both; }
+@keyframes lid-top-squint {
+  0% { transform: translateY(-58px); animation-timing-function: ease-out; }
+  11% { transform: translateY(-25px) rotate(-6deg); animation-timing-function: ease-in-out; }
+  22%, 50% { transform: translateY(-16px) rotate(-9deg); }
+  78% { transform: translateY(-18px) rotate(-8deg); animation-timing-function: ease-in; }
+  89% { transform: translateY(-31px) rotate(-3deg); }
+  95% { transform: translateY(-60px); }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-squint {
+  0% { transform: scaleY(1); animation-timing-function: ease-out; }
+  11% { transform: scaleY(1); animation-timing-function: ease-in-out; }
+  22%, 50% { transform: scaleY(1); }
+  78% { transform: scaleY(1); animation-timing-function: ease-in; }
+  89% { transform: scaleY(1); }
+  95% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.eye[data-anim="squint"] .eye-lid-bottom { animation: lid-bottom-squint 1.8s both; }
+.eye[data-anim="squint"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-squint 1.8s both; }
+@keyframes lid-bottom-squint {
+  0% { transform: translateY(58px); animation-timing-function: ease-out; }
+  11% { transform: translateY(42px); animation-timing-function: ease-in-out; }
+  22%, 50% { transform: translateY(38px); }
+  78% { transform: translateY(38px); animation-timing-function: ease-in; }
+  89% { transform: translateY(44px); }
+  95% { transform: translateY(60px); }
+  100% { transform: translateY(58px); }
+}
+@keyframes shape-bottom-squint {
+  0% { transform: scaleY(1); animation-timing-function: ease-out; }
+  11% { transform: scaleY(1); animation-timing-function: ease-in-out; }
+  22%, 50% { transform: scaleY(1); }
+  78% { transform: scaleY(1); animation-timing-function: ease-in; }
+  89% { transform: scaleY(1); }
+  95% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+.eye[data-anim="sleep"] .eye-lid-top { animation: lid-top-sleep 3.4s both; }
+.eye[data-anim="sleep"] .eye-lid-top .eye-lid-shape { animation: shape-top-sleep 3.4s both; }
+@keyframes lid-top-sleep {
+  0% { transform: translateY(-58px); animation-timing-function: ease-in-out; }
+  22% { transform: translateY(-24px); animation-timing-function: ease-in-out; }
+  38% { transform: translateY(-9px); animation-timing-function: ease-in-out; }
+  52% { transform: translateY(-2px); animation-timing-function: ease-in-out; }
+  62%, 100% { transform: translateY(0px); }
+}
+@keyframes shape-top-sleep {
+  0% { transform: scaleY(1); animation-timing-function: ease-in-out; }
+  22% { transform: scaleY(0.9); animation-timing-function: ease-in-out; }
+  38% { transform: scaleY(0.6); animation-timing-function: ease-in-out; }
+  52% { transform: scaleY(0.3); animation-timing-function: ease-in-out; }
+  62%, 100% { transform: scaleY(0.15); }
+}
+.eye[data-anim="sleep"] .eye-lid-bottom { animation: lid-bottom-sleep 3.4s both; }
+.eye[data-anim="sleep"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-sleep 3.4s both; }
+@keyframes lid-bottom-sleep {
+  0% { transform: translateY(58px); animation-timing-function: ease-in-out; }
+  22% { transform: translateY(26px); animation-timing-function: ease-in-out; }
+  38% { transform: translateY(10px); animation-timing-function: ease-in-out; }
+  52% { transform: translateY(2px); animation-timing-function: ease-in-out; }
+  62%, 100% { transform: translateY(0px); }
+}
+@keyframes shape-bottom-sleep {
+  0% { transform: scaleY(1); animation-timing-function: ease-in-out; }
+  22% { transform: scaleY(0.9); animation-timing-function: ease-in-out; }
+  38% { transform: scaleY(0.6); animation-timing-function: ease-in-out; }
+  52% { transform: scaleY(0.3); animation-timing-function: ease-in-out; }
+  62%, 100% { transform: scaleY(0.15); }
+}
+
+.eye[data-anim="wake"] .eye-lid-top { animation: lid-top-wake 0.7s both; }
+.eye[data-anim="wake"] .eye-lid-top .eye-lid-shape { animation: shape-top-wake 0.7s both; }
+@keyframes lid-top-wake {
+  0% { transform: translateY(0px); animation-timing-function: ease-in; }
+  30% { transform: translateY(-8px); animation-timing-function: ease-out; }
+  80% { transform: translateY(-60px); }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-wake {
+  0% { transform: scaleY(0.15); animation-timing-function: ease-in; }
+  30% { transform: scaleY(0.55); animation-timing-function: ease-out; }
+  80% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.eye[data-anim="wake"] .eye-lid-bottom { animation: lid-bottom-wake 0.7s both; }
+.eye[data-anim="wake"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-wake 0.7s both; }
+@keyframes lid-bottom-wake {
+  0% { transform: translateY(0px); animation-timing-function: ease-in; }
+  30% { transform: translateY(8px); animation-timing-function: ease-out; }
+  80% { transform: translateY(60px); }
+  100% { transform: translateY(58px); }
+}
+@keyframes shape-bottom-wake {
+  0% { transform: scaleY(0.15); animation-timing-function: ease-in; }
+  30% { transform: scaleY(0.55); animation-timing-function: ease-out; }
+  80% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+.eye[data-mood=""][data-anim="flinch"] .eye-lid-top { animation: lid-top-flinch 0.35s both; }
+.eye[data-mood=""][data-anim="flinch"] .eye-lid-top .eye-lid-shape { animation: shape-top-flinch 0.35s both; }
+@keyframes lid-top-flinch {
+  0% { transform: translateY(-58px); animation-timing-function: ease-in; }
+  20% { transform: translateY(-14px) rotate(-7deg); }
+  40% { transform: translateY(-2px) rotate(-2deg); }
+  46% { transform: translateY(-8px) rotate(-1deg); animation-timing-function: ease-out; }
+  71% { transform: translateY(-38px); }
+  85% { transform: translateY(-56px); }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-flinch {
+  0% { transform: scaleY(1); animation-timing-function: ease-in; }
+  20% { transform: scaleY(0.8); }
+  40% { transform: scaleY(0.3); }
+  46% { transform: scaleY(0.55); animation-timing-function: ease-out; }
+  71% { transform: scaleY(1); }
+  85% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.eye[data-mood=""][data-anim="flinch"] .eye-lid-bottom { animation: lid-bottom-flinch 0.35s both; }
+.eye[data-mood=""][data-anim="flinch"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-flinch 0.35s both; }
+@keyframes lid-bottom-flinch {
+  0% { transform: translateY(58px); animation-timing-function: ease-in; }
+  20% { transform: translateY(16px) rotate(-5deg); }
+  40% { transform: translateY(2px); }
+  46% { transform: translateY(9px); animation-timing-function: ease-out; }
+  71% { transform: translateY(44px); }
+  85% { transform: translateY(56px); }
+  100% { transform: translateY(58px); }
+}
+@keyframes shape-bottom-flinch {
+  0% { transform: scaleY(1); animation-timing-function: ease-in; }
+  20% { transform: scaleY(0.8); }
+  40% { transform: scaleY(0.3); }
+  46% { transform: scaleY(0.55); animation-timing-function: ease-out; }
+  71% { transform: scaleY(1); }
+  85% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+.eye[data-mood="angry"] .eye-lid-top { animation: lid-top-angry 2.4s both; }
+.eye[data-mood="angry"] .eye-lid-top .eye-lid-shape { animation: shape-top-angry 2.4s both; }
+@keyframes lid-top-angry {
+  0% { transform: translateY(-58px); animation-timing-function: ease-out; }
+  15% { transform: translateY(-22px) rotate(-14deg); }
+  25%, 62% { transform: translateY(-17px) rotate(-15deg); }
+  70% { transform: translateY(-12px) rotate(-12deg); animation-timing-function: ease-in; }
+  85%, 100% { transform: translateY(0px); }
+}
+@keyframes shape-top-angry {
+  0% { transform: scaleY(1); animation-timing-function: ease-out; }
+  15% { transform: scaleY(1); }
+  25%, 62% { transform: scaleY(1); }
+  70% { transform: scaleY(1); animation-timing-function: ease-in; }
+  85%, 100% { transform: scaleY(0.15); }
+}
+.eye[data-mood="angry"] .eye-lid-bottom { animation: lid-bottom-angry 2.4s both; }
+.eye[data-mood="angry"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-angry 2.4s both; }
+@keyframes lid-bottom-angry {
+  0% { transform: translateY(58px); animation-timing-function: ease-out; }
+  15% { transform: translateY(30px); }
+  25%, 62% { transform: translateY(27px); }
+  70% { transform: translateY(22px); animation-timing-function: ease-in; }
+  85%, 100% { transform: translateY(0px); }
+}
+@keyframes shape-bottom-angry {
+  0% { transform: scaleY(1); animation-timing-function: ease-out; }
+  15% { transform: scaleY(1); }
+  25%, 62% { transform: scaleY(1); }
+  70% { transform: scaleY(1); animation-timing-function: ease-in; }
+  85%, 100% { transform: scaleY(0.15); }
+}
+
+.eye[data-mood="back"] .eye-lid-top { animation: lid-top-back 0.8s both; }
+.eye[data-mood="back"] .eye-lid-top .eye-lid-shape { animation: shape-top-back 0.8s both; }
+@keyframes lid-top-back {
+  0%, 45% { transform: translateY(0px); animation-timing-function: ease-out; }
+  85% { transform: translateY(-60px); }
+  100% { transform: translateY(-58px); }
+}
+@keyframes shape-top-back {
+  0%, 45% { transform: scaleY(0.15); animation-timing-function: ease-out; }
+  85% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+.eye[data-mood="back"] .eye-lid-bottom { animation: lid-bottom-back 0.8s both; }
+.eye[data-mood="back"] .eye-lid-bottom .eye-lid-shape { animation: shape-bottom-back 0.8s both; }
+@keyframes lid-bottom-back {
+  0%, 45% { transform: translateY(0px); animation-timing-function: ease-out; }
+  85% { transform: translateY(60px); }
+  100% { transform: translateY(58px); }
+}
+@keyframes shape-bottom-back {
+  0%, 45% { transform: scaleY(0.15); animation-timing-function: ease-out; }
+  85% { transform: scaleY(1); }
+  100% { transform: scaleY(1); }
+}
+
+
+.eye-lid-shadow { fill: none; stroke: rgba(20, 60, 30, 0.2); stroke-width: 3; }
+.eye-lid-rim { fill: none; stroke: #3b7334; stroke-opacity: 0.85; stroke-width: 1.3; }
+.eye-lid-wet { fill: none; stroke: #eaffd8; stroke-opacity: 0.7; stroke-width: 0.8; }
+.eye-lid-spots { fill: #3f7a35; opacity: 0.22; }
+
+.eye-irritation {
+  opacity: var(--irritation);
+  transition: opacity 0.4s ease;
+}
+
+/* After 10 s without interaction: a lazy blink of the upper lid only. 1.1 s. */
+/* Hover: a quick double-lid blink; the pupil (the tree) shrinks to a fifth. 0.6 s. */
+.eye[data-anim="blink"] .eye-pupil { animation: pupil-blink 0.6s both; }
+
+@keyframes pupil-blink {
+  0% { transform: scale(1); animation-timing-function: cubic-bezier(.2, .8, .3, 1); }
+  22%, 70% { transform: scale(0.22); animation-timing-function: ease-out; }
+  86% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+/* Click: a suspicious look; the upper lid comes down tilted and heavy, the lower one rises a bit. 1.8 s. */
+/* Double click: falls asleep, slowly, and stays asleep (`data-mood="asleep"`) until woken. 3.4 s. */
+.eye[data-mood="asleep"] .eye-svg { animation: eye-breathe 4s ease-in-out infinite; }
+
+@keyframes eye-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.975); }
+}
+
+/* Waking up (from sleep, or after the minute shut): the lids open with a small bounce. 0.7 s. */
+/*
+ * Mini-game (see LogoEye in about.rs): `--irritation` (0–1) fades in red veins and a red sclera;
+ * `data-mood` drives the angry fit, the minute shut, the spin away and the return.
+ */
+
+/* Each irritated click (5–19): a spasm of both lids, tilted, and a quick flinch. 0.35 s. */
+.eye[data-anim="flinch"] { animation: eye-shake 0.35s ease-in-out; }
+@keyframes eye-shake {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translateX(-4px) rotate(-3deg); }
+  45% { transform: translateX(4px) rotate(3deg); }
+  70% { transform: translateX(-2px) rotate(-1deg); }
+}
+
+.eye[data-mood="angry"] { animation: eye-fit 2.4s ease-in-out; }
+@keyframes eye-fit {
+  0%, 100% { transform: none; }
+  10%, 30%, 50% { transform: translateX(-5px) rotate(-4deg) scale(1.04); }
+  20%, 40%, 60% { transform: translateX(5px) rotate(4deg) scale(1.04); }
+  70% { transform: scale(1.06); }
+}
+
+.eye[data-mood="shut"][data-anim="flinch"] { animation: eye-shake 0.35s ease-in-out; }
+
+/* Twenty more clicks while shut: spins away, stays gone, then pops back and opens. */
+.eye[data-mood="spin"] { animation: eye-spin 1.3s cubic-bezier(.5, 0, .75, 0) forwards; pointer-events: none; }
+.eye[data-mood="gone"] { opacity: 0; transform: scale(0); pointer-events: none; }
+.eye[data-mood="back"] { animation: eye-pop 0.8s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes eye-spin {
+  0% { transform: rotate(0) scale(1); opacity: 1; }
+  100% { transform: rotate(1080deg) scale(0); opacity: 0; }
+}
+
+@keyframes eye-pop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye *,
+  .eye { animation: none !important; }
+}
+
+/* Heading wedge of the "my location" dot (src/pages/map_compass.rs). The anchor is a 0x0
+   Leaflet icon on the position; the wedge is centred on it with radius --r and only its
+   rotation changes as the phone turns. */
+.heading-cone-anchor { background: none; border: 0; }
+.heading-cone {
+  --r: 60px;
+  position: absolute;
+  left: calc(-1 * var(--r));
+  top: calc(-1 * var(--r));
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+  transform-origin: center;
+  transition: transform 0.12s linear, opacity 0.3s ease;
+  pointer-events: none;
+}
+.heading-cone svg { display: block; width: 100%; height: 100%; }
+.heading-cone.is-hidden { opacity: 0; }

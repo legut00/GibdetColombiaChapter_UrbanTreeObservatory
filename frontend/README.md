@@ -168,10 +168,23 @@ Filipinas*, Köhler's *Medizinal-Pflanzen*, Descourtilz's *Flore médicale des A
   the covers and the credit line shown under the image in the species sheet and the map panel
   (tooltip on the cards). `public/assets/species/CREDITS.csv` keeps the full Commons data
   (original URL, license URL, attribution required).
+- A click on a plate opens it in a lightbox over the dimmed page (`src/viewer.rs`): wheel or a
+  click to zoom and drag to move on a PC, pinch and drag on a phone; the X, Escape or a click
+  on the dimmed area closes it.
 - A species matches by its exact scientific name; species without a plate show a placeholder,
   and the sidebar has a "With illustration only" filter.
 - Most plates are public domain; the CC BY / CC BY-SA ones require the credit, so it must stay
   visible wherever the image is shown.
+
+The observatory's own plates (*Persea americana*, *Tabebuia rosea* and *Handroanthus
+chrysanthus*, December 2026) replace the Commons plate of a species once reviewed: pieces drawn
+from field photographs (branch, flower, fruit, habit), botanically reviewed, and composed on a
+transparent background in the layout of the IFN plates. Their `PLATES` entry has an empty `page` and
+`license`; the credit line then shows only "Plate: Observatorio del Arbolado Urbano de Ibagué,
+year" (no Commons link), and a large copy in `public/assets/species/full/` (longest side
+1800 px, WebP q72) is what the lightbox opens. The
+working files (references, prompts, pieces, `lamina.json`, composer script) live outside the
+repo, in the project's shared drive (`ilustraciones_especies/`).
 
 To change or add plates: build the review page from the Commons survey, pick one plate per
 species, export `seleccion-laminas.csv`, then regenerate the images, `plates.rs` and

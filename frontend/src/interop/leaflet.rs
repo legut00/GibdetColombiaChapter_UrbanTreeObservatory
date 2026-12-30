@@ -20,6 +20,9 @@ extern "C" {
     pub fn get_zoom(this: &LMap) -> f64;
     #[wasm_bindgen(method, js_name = getBounds)]
     pub fn get_bounds(this: &LMap) -> LatLngBounds;
+    /// `{lat, lng}` of the view's center.
+    #[wasm_bindgen(method, js_name = getCenter)]
+    pub fn get_center(this: &LMap) -> JsValue;
     #[wasm_bindgen(method, js_name = fitBounds)]
     pub fn fit_bounds(this: &LMap, bounds: &LatLngBounds, options: &JsValue) -> LMap;
     #[wasm_bindgen(method, js_name = addLayer)]
@@ -34,6 +37,13 @@ extern "C" {
     pub fn remove(this: &LMap) -> LMap;
     #[wasm_bindgen(method, js_name = invalidateSize)]
     pub fn invalidate_size(this: &LMap) -> LMap;
+    #[wasm_bindgen(method, js_name = invalidateSize)]
+    pub fn invalidate_size_with(this: &LMap, options: &JsValue) -> LMap;
+    #[wasm_bindgen(method, js_name = panBy)]
+    pub fn pan_by(this: &LMap, offset: &JsValue, options: &JsValue) -> LMap;
+    /// Pans only as much as needed to bring `latlng` into view (no-op when it is visible).
+    #[wasm_bindgen(method, js_name = panInside)]
+    pub fn pan_inside(this: &LMap, latlng: &JsValue, options: &JsValue) -> LMap;
     #[wasm_bindgen(method, js_name = createPane)]
     pub fn create_pane(this: &LMap, name: &str) -> web_sys::HtmlElement;
     #[wasm_bindgen(method, js_name = getContainer)]
@@ -73,6 +83,12 @@ extern "C" {
     pub fn set_radius(this: &Layer, radius: f64) -> Layer;
     #[wasm_bindgen(method, js_name = bringToFront)]
     pub fn bring_to_front(this: &Layer) -> Layer;
+    #[wasm_bindgen(method, js_name = getLatLng)]
+    pub fn get_lat_lng(this: &Layer) -> JsValue;
+    #[wasm_bindgen(method, js_name = setLatLng)]
+    pub fn set_lat_lng(this: &Layer, latlng: &JsValue) -> Layer;
+    #[wasm_bindgen(method, js_name = setLatLngs)]
+    pub fn set_lat_lngs(this: &Layer, latlngs: &JsValue) -> Layer;
 
     #[wasm_bindgen(js_namespace = L, js_name = tileLayer)]
     pub fn tile_layer(url: &str, options: &JsValue) -> Layer;
