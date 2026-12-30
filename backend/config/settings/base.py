@@ -19,6 +19,11 @@ DEBUG = env.bool("DEBUG", default=True)
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 
+# Behind an https proxy (the public frontend's nginx and the Cloudflare tunnel), trust
+# its X-Forwarded-Proto so that the API's absolute links use https.
+if env.bool("BEHIND_HTTPS_PROXY", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # Application definition
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -47,6 +52,7 @@ INSTALLED_APPS = [
     "apps.biodiversity",
     "apps.reports",
     "apps.climate",
+    "apps.fieldwork",
 ]
 
 MIDDLEWARE = [

@@ -16,5 +16,9 @@ class MeView(APIView):
                 "username": user.get_username(),
                 "name": user.get_full_name(),
                 "is_staff": user.is_staff,
+                # Field editing page (checked again by the server on every request).
+                "can_edit_in_field": user.has_perm("fieldwork.add_fieldproposal"),
+                # Review tray of field changes in Reports.
+                "can_approve_field": user.has_perm("fieldwork.approve_fieldproposal"),
             }
         )

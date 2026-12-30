@@ -6,4 +6,5 @@ urlpatterns = [
     path("biodiversity/", include("apps.biodiversity.urls")),
     path("reports/", include("apps.reports.urls")),
     path("climate/", include("apps.climate.urls")),
+    path("fieldwork/", include("apps.fieldwork.urls")),
 ]

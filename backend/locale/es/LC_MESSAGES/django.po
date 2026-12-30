@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-24 13:30-0500\n"
+"POT-Creation-Date: 2026-12-29 09:02-0500\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -93,16 +93,16 @@ msgstr "muerto en pie"
 msgid "transplanted"
 msgstr "trasladado"
 
-#: apps/biodiversity/models.py:50 apps/taxonomy/models.py:188
-#: apps/taxonomy/models.py:202 apps/taxonomy/models.py:215
+#: apps/biodiversity/models.py:50 apps/taxonomy/models.py:201
+#: apps/taxonomy/models.py:215 apps/taxonomy/models.py:228
 msgid "other"
 msgstr "otro"
 
-#: apps/biodiversity/models.py:53
+#: apps/biodiversity/models.py:53 apps/fieldwork/models.py:68
 msgid "common name"
 msgstr "nombre común"
 
-#: apps/biodiversity/models.py:59 apps/taxonomy/models.py:293
+#: apps/biodiversity/models.py:59 apps/taxonomy/models.py:321
 msgctxt "plural"
 msgid "species"
 msgstr "especies"
@@ -116,7 +116,7 @@ msgstr "barrio"
 msgid "site"
 msgstr "sitio"
 
-#: apps/biodiversity/models.py:75 apps/climate/models.py:12
+#: apps/biodiversity/models.py:75 apps/climate/models.py:26
 msgid "location"
 msgstr "ubicación"
 
@@ -132,7 +132,8 @@ msgstr "registrado por"
 msgid "recorded date"
 msgstr "fecha de registro"
 
-#: apps/biodiversity/models.py:82 apps/reports/models.py:593
+#: apps/biodiversity/models.py:82 apps/fieldwork/models.py:70
+#: apps/reports/models.py:593
 msgid "planting site"
 msgstr "emplazamiento"
 
@@ -144,7 +145,8 @@ msgstr "Parque, andén, separador vial... Vacío si no se conoce."
 msgid "system comment"
 msgstr "comentario del sistema"
 
-#: apps/biodiversity/models.py:93 apps/reports/models.py:634
+#: apps/biodiversity/models.py:93 apps/fieldwork/admin.py:32
+#: apps/fieldwork/models.py:42 apps/reports/models.py:634
 msgid "status"
 msgstr "estado"
 
@@ -152,7 +154,7 @@ msgstr "estado"
 msgid "removal date"
 msgstr "fecha de retiro"
 
-#: apps/biodiversity/models.py:101
+#: apps/biodiversity/models.py:101 apps/fieldwork/models.py:94
 msgid "removal reason"
 msgstr "motivo del retiro"
 
@@ -170,52 +172,52 @@ msgstr "registro de biodiversidad"
 msgid "biodiversity records"
 msgstr "registros de biodiversidad"
 
-#: apps/climate/models.py:10
+#: apps/climate/models.py:24
 msgid "station code"
 msgstr "código de la estación"
 
-#: apps/climate/models.py:11
+#: apps/climate/models.py:25
 msgid "station name"
 msgstr "nombre de la estación"
 
-#: apps/climate/models.py:17 apps/places/models/spatial.py:69
+#: apps/climate/models.py:31 apps/places/models/spatial.py:69
 #: apps/places/models/spatial.py:85 apps/places/models/spatial.py:112
 msgid "municipality"
 msgstr "municipio"
 
-#: apps/climate/models.py:21 apps/climate/models.py:50
+#: apps/climate/models.py:35 apps/climate/models.py:64
 msgid "weather station"
 msgstr "estación metereológica"
 
-#: apps/climate/models.py:22
+#: apps/climate/models.py:36
 msgid "weather stations"
 msgstr "estaciones metereológicas"
 
-#: apps/climate/models.py:41
+#: apps/climate/models.py:55
 msgid "air temperature at 2 m"
 msgstr "temperatura del aire a 2 m"
 
-#: apps/climate/models.py:44
+#: apps/climate/models.py:58
 msgid "Celsius"
 msgstr "Celsius"
 
-#: apps/climate/models.py:52 apps/reports/models.py:161
+#: apps/climate/models.py:66 apps/reports/models.py:161
 msgid "measurement date"
 msgstr "fecha de medición"
 
-#: apps/climate/models.py:54
+#: apps/climate/models.py:68
 msgid "sensor description"
 msgstr "descripción del sensor"
 
-#: apps/climate/models.py:59
+#: apps/climate/models.py:73
 msgid "measured value"
 msgstr "valor medido"
 
-#: apps/climate/models.py:61 apps/reports/models.py:150
+#: apps/climate/models.py:75 apps/reports/models.py:150
 msgid "measurement unit"
 msgstr "unidad de medida"
 
-#: apps/climate/models.py:68 apps/climate/models.py:69
+#: apps/climate/models.py:82 apps/climate/models.py:83
 msgid "climate data"
 msgstr "datos metereológicos"
 
@@ -230,6 +232,314 @@ msgstr "creado en"
 #: apps/core/models.py:20
 msgid "updated at"
 msgstr "actualizado en"
+
+#: apps/fieldwork/admin.py:37
+msgid "All"
+msgstr "Todo"
+
+#: apps/fieldwork/admin.py:71 apps/fieldwork/serializers.py:149
+#: apps/fieldwork/serializers.py:346
+msgid "Choose the species of the new tree."
+msgstr "Elija la especie del árbol nuevo."
+
+#: apps/fieldwork/admin.py:73 apps/fieldwork/serializers.py:151
+msgid "Mark where the new tree is."
+msgstr "Marque dónde está el árbol nuevo."
+
+#: apps/fieldwork/admin.py:76 apps/fieldwork/serializers.py:164
+#: apps/fieldwork/serializers.py:183
+msgid "Choose the tree."
+msgstr "Elija el árbol."
+
+#: apps/fieldwork/admin.py:78 apps/fieldwork/serializers.py:186
+msgid "Mark the new location of the tree."
+msgstr "Marque la nueva ubicación del árbol."
+
+#: apps/fieldwork/admin.py:80 apps/fieldwork/serializers.py:191
+#: apps/fieldwork/serializers.py:372
+msgid "Take or choose a photo of the tree."
+msgstr "Tome o elija una foto del árbol."
+
+#: apps/fieldwork/admin.py:131
+msgid "New tree or record edit"
+msgstr "Árbol nuevo o edición del registro"
+
+#: apps/fieldwork/admin.py:148
+msgid "Location"
+msgstr "Ubicación"
+
+#: apps/fieldwork/admin.py:150
+msgid "Review"
+msgstr "Revisión"
+
+#: apps/fieldwork/admin.py:201 apps/fieldwork/admin.py:267
+#, python-format
+msgid "Not applied, kept for a new attempt: %(e)s"
+msgstr "No se aplicó; queda guardada para un nuevo intento: %(e)s"
+
+#: apps/fieldwork/admin.py:208 apps/fieldwork/admin.py:261
+#, python-format
+msgid "%(n)d proposals applied to the census."
+msgstr "%(n)d propuestas aplicadas al censo."
+
+#: apps/fieldwork/admin.py:216 apps/fieldwork/admin.py:220
+#: apps/fieldwork/admin.py:302 apps/fieldwork/models.py:119
+#: apps/fieldwork/models.py:181
+msgid "photo"
+msgstr "foto"
+
+#: apps/fieldwork/admin.py:224 apps/fieldwork/models.py:54
+#: apps/fieldwork/models.py:179 apps/taxonomy/models.py:198
+msgid "tree"
+msgstr "árbol"
+
+#: apps/fieldwork/admin.py:231
+msgid "barrio check"
+msgstr "verificación del barrio"
+
+#: apps/fieldwork/admin.py:236
+msgid "matches the point"
+msgstr "coincide con el punto"
+
+#: apps/fieldwork/admin.py:239
+#, python-format
+msgid "Reported %(r)s, the point is in %(p)s"
+msgstr "Reportado: %(r)s; el punto está en %(p)s"
+
+#: apps/fieldwork/admin.py:243 apps/fieldwork/models.py:140
+msgid "last error"
+msgstr "último error"
+
+#: apps/fieldwork/admin.py:248
+msgid "Approve and apply to the census"
+msgstr "Aprobar y aplicar al censo"
+
+#: apps/fieldwork/admin.py:271
+msgid "Export approved edits for the base CSVs"
+msgstr "Exportar las ediciones aprobadas para los CSV base"
+
+#: apps/fieldwork/admin.py:277
+msgid "None of the selected proposals is applied."
+msgstr "Ninguna de las propuestas elegidas está aplicada."
+
+#: apps/fieldwork/admin.py:286
+msgid "Reject"
+msgstr "Rechazar"
+
+#: apps/fieldwork/admin.py:292
+#, python-format
+msgid "%(n)d proposals rejected."
+msgstr "%(n)d propuestas rechazadas."
+
+#: apps/fieldwork/apps.py:7
+msgid "field editing"
+msgstr "edición en campo"
+
+#: apps/fieldwork/models.py:27
+msgid "new tree"
+msgstr "árbol nuevo"
+
+#: apps/fieldwork/models.py:28
+msgid "relocate tree"
+msgstr "reubicar árbol"
+
+#: apps/fieldwork/models.py:29
+msgid "photo only"
+msgstr "solo foto"
+
+#: apps/fieldwork/models.py:30
+msgid "record edit"
+msgstr "edición del registro"
+
+#: apps/fieldwork/models.py:33
+msgid "pending review"
+msgstr "pendiente de revisión"
+
+#: apps/fieldwork/models.py:34
+msgid "approved and applied"
+msgstr "aprobada y aplicada"
+
+#: apps/fieldwork/models.py:35
+msgid "rejected"
+msgstr "rechazada"
+
+#: apps/fieldwork/models.py:36
+msgid "approval failed"
+msgstr "falló la aprobación"
+
+#: apps/fieldwork/models.py:39
+msgid "client id"
+msgstr "id del celular"
+
+#: apps/fieldwork/models.py:40
+msgid "kind"
+msgstr "tipo"
+
+#: apps/fieldwork/models.py:56
+msgid ""
+"The tree moved or photographed. For a new tree, the tree created on "
+"approval: an approval retried later never creates it twice."
+msgstr ""
+"El árbol reubicado o fotografiado. En un árbol nuevo, el árbol creado al "
+"aprobar: si la aprobación se repite, no se crea dos veces."
+
+#: apps/fieldwork/models.py:66
+msgid "species"
+msgstr "especie"
+
+#: apps/fieldwork/models.py:81
+msgid "reported barrio"
+msgstr "barrio reportado"
+
+#: apps/fieldwork/models.py:83
+msgid ""
+"Optional, for a new tree. Empty: the barrio that contains the point. The "
+"review shows when it does not match the point."
+msgstr ""
+"Opcional, para un árbol nuevo. Vacío: el barrio que contiene el punto. La "
+"revisión avisa si no coincide con el punto."
+
+#: apps/fieldwork/models.py:87
+msgid "total height (m)"
+msgstr "altura total (m)"
+
+#: apps/fieldwork/models.py:89
+msgid "diameter at breast height (cm)"
+msgstr "diámetro a la altura del pecho (cm)"
+
+#: apps/fieldwork/models.py:91
+msgid "trunk height (m)"
+msgstr "altura del fuste (m)"
+
+#: apps/fieldwork/models.py:92
+msgid "crown diameter (m)"
+msgstr "diámetro de copa (m)"
+
+#: apps/fieldwork/models.py:98
+msgid "Set when the tree no longer exists: approving removes it."
+msgstr "Se indica cuando el árbol ya no existe: al aprobar, se retira."
+
+#: apps/fieldwork/models.py:101
+msgid "previous values"
+msgstr "valores anteriores"
+
+#: apps/fieldwork/models.py:105
+msgid "What an approved edit changed, as it was before."
+msgstr "Lo que cambió una edición aprobada, tal como estaba antes."
+
+#: apps/fieldwork/models.py:108
+msgid "proposed location"
+msgstr "ubicación propuesta"
+
+#: apps/fieldwork/models.py:111
+msgid "previous location"
+msgstr "ubicación anterior"
+
+#: apps/fieldwork/models.py:116
+msgid "Where the tree was before an approved relocation."
+msgstr "Dónde estaba el árbol antes de una reubicación aprobada."
+
+#: apps/fieldwork/models.py:121 apps/fieldwork/models.py:183
+msgid "thumbnail"
+msgstr "miniatura"
+
+#: apps/fieldwork/models.py:123
+msgid "field note"
+msgstr "nota de campo"
+
+#: apps/fieldwork/models.py:128
+msgid "submitted by"
+msgstr "enviada por"
+
+#: apps/fieldwork/models.py:136
+msgid "reviewed by"
+msgstr "revisada por"
+
+#: apps/fieldwork/models.py:138
+msgid "reviewed at"
+msgstr "revisada el"
+
+#: apps/fieldwork/models.py:140
+msgid "Why the last approval failed."
+msgstr "Por qué falló la última aprobación."
+
+#: apps/fieldwork/models.py:145 apps/fieldwork/models.py:200
+msgid "field proposal"
+msgstr "propuesta de campo"
+
+#: apps/fieldwork/models.py:146
+msgid "field proposals"
+msgstr "propuestas de campo"
+
+#: apps/fieldwork/models.py:147
+msgid "Can approve field proposals"
+msgstr "Puede aprobar propuestas de campo"
+
+#: apps/fieldwork/models.py:191
+msgid "taken by"
+msgstr "tomada por"
+
+#: apps/fieldwork/models.py:205
+msgid "tree photo"
+msgstr "foto del árbol"
+
+#: apps/fieldwork/models.py:206
+msgid "tree photos"
+msgstr "fotos de árboles"
+
+#: apps/fieldwork/serializers.py:120 apps/fieldwork/serializers.py:327
+msgid "The photo is larger than 15 MB."
+msgstr "La foto pesa más de 15 MB."
+
+#: apps/fieldwork/serializers.py:126 apps/fieldwork/serializers.py:354
+msgid "Send both latitude and longitude."
+msgstr "Envíe la latitud y la longitud."
+
+#: apps/fieldwork/serializers.py:140 apps/fieldwork/serializers.py:363
+#: apps/fieldwork/services.py:159 apps/fieldwork/services.py:210
+#: apps/fieldwork/services.py:265 apps/reports/upload.py:854
+msgid "No barrio contains this location."
+msgstr "Ningún barrio contiene esta ubicación."
+
+#: apps/fieldwork/serializers.py:167
+msgid "Change at least one value, add a photo or a comment."
+msgstr "Cambie al menos un dato, agregue una foto o un comentario."
+
+#: apps/fieldwork/serializers.py:338
+msgid "This kind of proposal does not change it."
+msgstr "Este tipo de propuesta no lo modifica."
+
+#: apps/fieldwork/serializers.py:350
+msgid "A new tree cannot be removed."
+msgstr "Un árbol nuevo no se puede retirar."
+
+#: apps/fieldwork/serializers.py:358
+msgid "A photo proposal does not move the tree."
+msgstr "Una propuesta de foto no mueve el árbol."
+
+#: apps/fieldwork/services.py:92
+msgid "A rejected proposal cannot be approved."
+msgstr "Una propuesta rechazada no se puede aprobar."
+
+#: apps/fieldwork/services.py:130
+msgid "The tree of this proposal no longer exists."
+msgstr "El árbol de esta propuesta ya no existe."
+
+#: apps/fieldwork/services.py:133
+msgid "The tree was marked as removed."
+msgstr "El árbol fue marcado como retirado."
+
+#: apps/fieldwork/services.py:156
+msgid "A new tree needs a species and a location."
+msgstr "Un árbol nuevo necesita especie y ubicación."
+
+#: apps/fieldwork/services.py:262
+msgid "A relocation needs the new location."
+msgstr "Una reubicación necesita la nueva ubicación."
+
+#: apps/fieldwork/templates/admin/fieldwork/fieldproposal/change_form.html:7
+msgid "Save and approve"
+msgstr "Guardar y aprobar"
 
 #: apps/places/models/sites.py:10
 msgid "site name"
@@ -310,35 +620,35 @@ msgstr "limite del barrio"
 msgid "neighborhoods"
 msgstr "barrios"
 
-#: apps/reports/ecosystem.py:86
+#: apps/reports/ecosystem.py:88
 msgid "DBH"
 msgstr "DAP"
 
-#: apps/reports/ecosystem.py:87 apps/reports/models.py:101
+#: apps/reports/ecosystem.py:89 apps/reports/models.py:101
 msgid "total height"
 msgstr "altura total"
 
-#: apps/reports/ecosystem.py:88 apps/reports/models.py:102
+#: apps/reports/ecosystem.py:90 apps/reports/models.py:102
 msgid "crown diameter"
 msgstr "diámetro de la copa"
 
-#: apps/reports/ecosystem.py:89
+#: apps/reports/ecosystem.py:91
 msgid "crown height"
 msgstr "altura de la copa"
 
-#: apps/reports/ecosystem.py:90
+#: apps/reports/ecosystem.py:92
 msgid "wood density (species, Global Wood Density Database)"
 msgstr "densidad de la madera (especie, Global Wood Density Database)"
 
-#: apps/reports/ecosystem.py:91
+#: apps/reports/ecosystem.py:93
 msgid "wood density (genus, Global Wood Density Database)"
 msgstr "densidad de la madera (género, Global Wood Density Database)"
 
-#: apps/reports/ecosystem.py:92
+#: apps/reports/ecosystem.py:94
 msgid "wood density (family, Global Wood Density Database)"
 msgstr "densidad de la madera (familia, Global Wood Density Database)"
 
-#: apps/reports/ecosystem.py:93
+#: apps/reports/ecosystem.py:95
 msgid "wood density (census median)"
 msgstr "densidad de la madera (mediana del censo)"
 
@@ -603,8 +913,8 @@ msgid "measuring tape"
 msgstr "cinta métrica"
 
 #: apps/reports/models.py:130
-msgid "laser hypsometer"
-msgstr "hipsómetro láser"
+msgid "laser rangefinder (Nikon Forestry Pro)"
+msgstr "telémetro láser (Nikon Forestry Pro)"
 
 #: apps/reports/models.py:131
 msgid "acoustic tomography"
@@ -1252,10 +1562,6 @@ msgstr "Indique latitud y longitud."
 msgid "Latitude or longitude out of range."
 msgstr "Latitud o longitud fuera de rango."
 
-#: apps/reports/upload.py:854
-msgid "No barrio contains this location."
-msgstr "Ningún barrio contiene esta ubicación."
-
 #: apps/reports/views.py:189
 msgid "Choose a file."
 msgstr "Elija un archivo."
@@ -1289,7 +1595,7 @@ msgstr "familias"
 msgid "genus name"
 msgstr "nombre del género"
 
-#: apps/taxonomy/models.py:53 apps/taxonomy/models.py:222
+#: apps/taxonomy/models.py:53 apps/taxonomy/models.py:235
 msgid "genus"
 msgstr "género"
 
@@ -1297,296 +1603,321 @@ msgstr "género"
 msgid "genera"
 msgstr "genera"
 
-#: apps/taxonomy/models.py:65
-msgid "carbon sequestration (%)"
-msgstr "secuestro de carbono (%)"
+#: apps/taxonomy/models.py:68
+msgid "carbon sequestration index (0-100)"
+msgstr "índice de secuestro de carbono (0–100)"
 
-#: apps/taxonomy/models.py:66
-msgid "shade index"
-msgstr "índice de sombra"
+#: apps/taxonomy/models.py:69
+msgid "shade index (0-100)"
+msgstr "índice de sombra (0–100)"
 
-#: apps/taxonomy/models.py:67
+#: apps/taxonomy/models.py:70
 msgid "canopy diameter (m)"
 msgstr "diámetro del dosel arbóreo (m)"
 
-#: apps/taxonomy/models.py:68
+#: apps/taxonomy/models.py:71
 msgid "maximum height (m)"
 msgstr "altura máxima (m)"
 
-#: apps/taxonomy/models.py:71
+#: apps/taxonomy/models.py:72
+msgid "biodiversity conservation index (0-100)"
+msgstr "índice de conservación de la biodiversidad (0–100)"
+
+#: apps/taxonomy/models.py:73
+msgid "pubescence (category)"
+msgstr "pubescencia (categoría)"
+
+#: apps/taxonomy/models.py:76
 msgid "trait type"
 msgstr "tipo de rasgo"
 
-#: apps/taxonomy/models.py:91
+#: apps/taxonomy/models.py:96
 msgid "trait"
 msgstr "rasgo"
 
-#: apps/taxonomy/models.py:97 apps/taxonomy/models.py:152
-#: apps/taxonomy/models.py:231
+#: apps/taxonomy/models.py:102 apps/taxonomy/models.py:165
 msgid "functional group"
 msgstr "grupo funcional"
 
-#: apps/taxonomy/models.py:100
+#: apps/taxonomy/models.py:105
 msgid "minimum value"
 msgstr "valor mínimo"
 
-#: apps/taxonomy/models.py:104
+#: apps/taxonomy/models.py:109
 msgid "Minimum value for this trait in the functional group"
 msgstr "Valor mínimo para este rasgo en el grupo funcional"
 
-#: apps/taxonomy/models.py:107
+#: apps/taxonomy/models.py:112
 msgid "maximum value"
 msgstr "valor máximo"
 
-#: apps/taxonomy/models.py:111
+#: apps/taxonomy/models.py:116
 msgid "Maximum value for this trait in the functional group"
 msgstr "Valor máximo para este rasgo en el grupo funcional"
 
-#: apps/taxonomy/models.py:115
+#: apps/taxonomy/models.py:120
 msgid "trait value"
 msgstr "valor del rasgo"
 
-#: apps/taxonomy/models.py:116
+#: apps/taxonomy/models.py:121
 msgid "trait values"
 msgstr "valores del rasgo"
 
-#: apps/taxonomy/models.py:140
+#: apps/taxonomy/models.py:153
 msgid "group id"
 msgstr "id del grupo"
 
-#: apps/taxonomy/models.py:141
+#: apps/taxonomy/models.py:154
 msgid "Unique identifier for the functional group"
 msgstr "Identificador único para el grupo funcional"
 
-#: apps/taxonomy/models.py:148
+#: apps/taxonomy/models.py:161
 msgid "traits"
 msgstr "rasgos"
 
-#: apps/taxonomy/models.py:153
+#: apps/taxonomy/models.py:166
 msgid "functional groups"
 msgstr "grupos funcionales"
 
-#: apps/taxonomy/models.py:164
+#: apps/taxonomy/models.py:177
 msgid "native"
 msgstr "nativo"
 
-#: apps/taxonomy/models.py:165
+#: apps/taxonomy/models.py:178
 msgid "cultivated"
 msgstr "cultivado"
 
-#: apps/taxonomy/models.py:166
+#: apps/taxonomy/models.py:179
 msgid "native | cultivated"
 msgstr "nativo | cultivado"
 
-#: apps/taxonomy/models.py:167
+#: apps/taxonomy/models.py:180
 msgid "naturalized"
 msgstr "naturalizado"
 
-#: apps/taxonomy/models.py:168
+#: apps/taxonomy/models.py:181
 msgid "naturalized | cultivated"
 msgstr "naturalizado | cultivado"
 
-#: apps/taxonomy/models.py:169
+#: apps/taxonomy/models.py:182
 msgid "endemic"
 msgstr "endémico"
 
-#: apps/taxonomy/models.py:170 apps/taxonomy/models.py:203
-#: apps/taxonomy/models.py:216
+#: apps/taxonomy/models.py:183 apps/taxonomy/models.py:216
+#: apps/taxonomy/models.py:229
 msgid "not identified"
 msgstr "no identificado"
 
-#: apps/taxonomy/models.py:173
+#: apps/taxonomy/models.py:186
 msgid "data deficient"
 msgstr "dato deficiente"
 
-#: apps/taxonomy/models.py:174
+#: apps/taxonomy/models.py:187
 msgid "least concern"
 msgstr "menor importancia"
 
-#: apps/taxonomy/models.py:175
+#: apps/taxonomy/models.py:188
 msgid "lower risk / conservation dependent"
 msgstr "riesgo bajo / dependiente de la conservación"
 
-#: apps/taxonomy/models.py:176
+#: apps/taxonomy/models.py:189
 msgid "near threatened"
 msgstr "casi amenazado"
 
-#: apps/taxonomy/models.py:177
+#: apps/taxonomy/models.py:190
 msgid "vulnerable"
 msgstr "vulnerable"
 
-#: apps/taxonomy/models.py:178
+#: apps/taxonomy/models.py:191
 msgid "endangered"
 msgstr "en peligro"
 
-#: apps/taxonomy/models.py:179
+#: apps/taxonomy/models.py:192
 msgid "critically endangered"
 msgstr "en peligro crítico"
 
-#: apps/taxonomy/models.py:180
+#: apps/taxonomy/models.py:193
 msgid "extinct in the wild"
 msgstr "extinto en la naturaleza"
 
-#: apps/taxonomy/models.py:181
+#: apps/taxonomy/models.py:194
 msgid "extinct"
 msgstr "extinto"
 
-#: apps/taxonomy/models.py:182
+#: apps/taxonomy/models.py:195
 msgid "not evaluated"
 msgstr "no evaluado"
 
-#: apps/taxonomy/models.py:185
-msgid "tree"
-msgstr "árbol"
-
-#: apps/taxonomy/models.py:186
+#: apps/taxonomy/models.py:199
 msgid "palm tree"
 msgstr "árbol de palma"
 
-#: apps/taxonomy/models.py:187
+#: apps/taxonomy/models.py:200
 msgid "shrub"
 msgstr "arbusto"
 
-#: apps/taxonomy/models.py:191
+#: apps/taxonomy/models.py:204
 msgid "broad"
 msgstr "ancho"
 
-#: apps/taxonomy/models.py:192
+#: apps/taxonomy/models.py:205
 msgid "caulirosula - fan"
 msgstr "abanico - caulirosula"
 
-#: apps/taxonomy/models.py:193
+#: apps/taxonomy/models.py:206
 msgid "caulirosula - feather"
 msgstr "pluma - caulirosula"
 
-#: apps/taxonomy/models.py:194
+#: apps/taxonomy/models.py:207
 msgid "caulirosula sespitoso"
 msgstr "caulirosula sespitoso"
 
-#: apps/taxonomy/models.py:195
+#: apps/taxonomy/models.py:208
 msgid "columnar"
 msgstr "columnar"
 
-#: apps/taxonomy/models.py:196
+#: apps/taxonomy/models.py:209
 msgid "globose"
 msgstr "globoso"
 
-#: apps/taxonomy/models.py:197
+#: apps/taxonomy/models.py:210
 msgid "irregular"
 msgstr "irregular"
 
-#: apps/taxonomy/models.py:198
+#: apps/taxonomy/models.py:211
 msgid "oval"
 msgstr "ovalado"
 
-#: apps/taxonomy/models.py:199
+#: apps/taxonomy/models.py:212
 msgid "pyramidal"
 msgstr "piramidal"
 
-#: apps/taxonomy/models.py:200
+#: apps/taxonomy/models.py:213
 msgid "semiglobose"
 msgstr "semigloboso"
 
-#: apps/taxonomy/models.py:201
+#: apps/taxonomy/models.py:214
 msgid "spreading"
 msgstr "esparcida"
 
-#: apps/taxonomy/models.py:206
+#: apps/taxonomy/models.py:219
 msgid "brown"
 msgstr "café"
 
-#: apps/taxonomy/models.py:207
+#: apps/taxonomy/models.py:220
 msgid "fuchsia"
 msgstr "fucsia"
 
-#: apps/taxonomy/models.py:208
+#: apps/taxonomy/models.py:221
 msgid "green"
 msgstr "verde"
 
-#: apps/taxonomy/models.py:209
+#: apps/taxonomy/models.py:222
 msgid "orange"
 msgstr "naranja"
 
-#: apps/taxonomy/models.py:210
+#: apps/taxonomy/models.py:223
 msgid "pink"
 msgstr "rosado"
 
-#: apps/taxonomy/models.py:211
+#: apps/taxonomy/models.py:224
 msgid "red"
 msgstr "rojo"
 
-#: apps/taxonomy/models.py:212
+#: apps/taxonomy/models.py:225
 msgid "violet"
 msgstr "violeta"
 
-#: apps/taxonomy/models.py:213
+#: apps/taxonomy/models.py:226
 msgid "white"
 msgstr "blanco"
 
-#: apps/taxonomy/models.py:214
+#: apps/taxonomy/models.py:227
 msgid "yellow"
 msgstr "amarillo"
 
-#: apps/taxonomy/models.py:225
+#: apps/taxonomy/models.py:238
 msgid "species name"
 msgstr "nombre de la especie"
 
-#: apps/taxonomy/models.py:225
+#: apps/taxonomy/models.py:238
 msgid "Species name without the genus"
 msgstr "Nombre de la especie sin el género"
 
-#: apps/taxonomy/models.py:235
+#: apps/taxonomy/models.py:244
+msgid "functional group (streets)"
+msgstr "grupo funcional (calles)"
+
+#: apps/taxonomy/models.py:247
+msgid ""
+"Group 1-10: sidewalk platforms, median strips and front yards (Núñez-Florez "
+"et al., 2019)"
+msgstr ""
+"Grupo 1–10: andenes, separadores y antejardines (Núñez-Florez et al., 2019)"
+
+#: apps/taxonomy/models.py:255
+msgid "functional group (parks)"
+msgstr "grupo funcional (parques)"
+
+#: apps/taxonomy/models.py:259
+msgid ""
+"Group 11-18: parks and shores of urban streams (Núñez-Florez et al., 2019)"
+msgstr ""
+"Grupo 11–18: parques y rondas de quebradas urbanas (Núñez-Florez et al., "
+"2019)"
+
+#: apps/taxonomy/models.py:263
 msgid "accepted scientific name"
 msgstr "nombre científico aceptado"
 
-#: apps/taxonomy/models.py:238
+#: apps/taxonomy/models.py:266
 msgid ""
 "Scientific genus and species name with optional reference to whom named it"
 msgstr ""
 "Nombre científico del género y especie con referencia opcional a quien lo "
 "nombró"
 
-#: apps/taxonomy/models.py:243
+#: apps/taxonomy/models.py:271
 msgid "origin"
 msgstr "origen"
 
-#: apps/taxonomy/models.py:249
+#: apps/taxonomy/models.py:277
 msgid "IUCN status"
 msgstr "estado IUCN"
 
-#: apps/taxonomy/models.py:255
+#: apps/taxonomy/models.py:283
 msgid "life form"
 msgstr "forma de vida"
 
-#: apps/taxonomy/models.py:261
+#: apps/taxonomy/models.py:289
 msgid "canopy shape"
 msgstr "forma del dosel arbóreo"
 
-#: apps/taxonomy/models.py:267
+#: apps/taxonomy/models.py:295
 msgid "flower color"
 msgstr "color de la flor"
 
-#: apps/taxonomy/models.py:273
+#: apps/taxonomy/models.py:301
 msgid "GBIF ID"
 msgstr "GBIF ID"
 
-#: apps/taxonomy/models.py:273
+#: apps/taxonomy/models.py:301
 msgid "GBIF species identifier"
 msgstr "identificador de especie GBIF"
 
-#: apps/taxonomy/models.py:276
+#: apps/taxonomy/models.py:304
 msgid "identified by"
 msgstr "identificado por"
 
-#: apps/taxonomy/models.py:278
+#: apps/taxonomy/models.py:306
 msgid "identified date"
 msgstr "fecha de identificación"
 
-#: apps/taxonomy/models.py:283
+#: apps/taxonomy/models.py:311
 msgid "recommended planting sites"
 msgstr "emplazamientos recomendados"
 
-#: apps/taxonomy/models.py:285
+#: apps/taxonomy/models.py:313
 msgid ""
 "Planting sites (park, sidewalk, road median...) that the Tolima arborization "
 "manual recommends for the species, with or without conditions. Empty when "
@@ -1596,7 +1927,7 @@ msgstr ""
 "arborización del Tolima recomienda para la especie, con o sin condiciones. "
 "Vacío si el manual no dice nada."
 
-#: apps/taxonomy/models.py:292
+#: apps/taxonomy/models.py:320
 msgctxt "singular"
 msgid "species"
 msgstr "especie"
@@ -1609,10 +1940,14 @@ msgstr "perfil de usuario"
 msgid "user profiles"
 msgstr "perfiles de usuarios"
 
-#: config/settings/base.py:175
+#: config/settings/base.py:181
 msgid "Spanish"
 msgstr "Español"
 
-#: config/settings/base.py:176
+#: config/settings/base.py:182
 msgid "English"
 msgstr "Inglés"
+
+#: apps/fieldwork/views.py
+msgid "It was already reviewed; it can no longer change."
+msgstr "Ya fue revisado; ya no se puede cambiar."
