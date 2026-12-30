@@ -32,8 +32,8 @@ M = Measurement.MeasurementMethod
 # CSV column -> (attribute, unit, method)
 MEASUREMENTS = {
     "dbh_cm": (A.DIAMETER_BH, U.CENTIMETERS, M.DIAMETER_TAPE),
-    "total_height_m": (A.TOTAL_HEIGHT, U.METERS, M.LASER_HYPSOMETER),
-    "trunk_height_m": (A.TRUNK_HEIGHT, U.METERS, M.LASER_HYPSOMETER),
+    "total_height_m": (A.TOTAL_HEIGHT, U.METERS, M.LASER_RANGEFINDER),
+    "trunk_height_m": (A.TRUNK_HEIGHT, U.METERS, M.LASER_RANGEFINDER),
     "crown_diameter_m": (A.CROWN_DIAMETER, U.METERS, M.MEASURING_TAPE),
     "crown_diameter_ns_m": (A.CROWN_DIAMETER_NS, U.METERS, M.MEASURING_TAPE),
     "crown_diameter_ew_m": (A.CROWN_DIAMETER_EW, U.METERS, M.MEASURING_TAPE),

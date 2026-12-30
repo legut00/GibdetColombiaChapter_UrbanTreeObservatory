@@ -127,7 +127,7 @@ class Measurement(BaseModel):
         DIAMETER_TAPE = "DT", _("diameter tape")
         WOOD_DENSITY_DB = "WD", _("wood density database")
         MEASURING_TAPE = "MT", _("measuring tape")
-        LASER_HYPSOMETER = "LH", _("laser hypsometer")
+        LASER_RANGEFINDER = "LR", _("laser rangefinder (Nikon Forestry Pro)")
         ACOUSTIC_TOMOGRAPHY = "AT", _("acoustic tomography")
         STRESS_WAVE = "SW", _("stress wave timer")
         INCREMENT_BORER = "IB", _("increment borer core")

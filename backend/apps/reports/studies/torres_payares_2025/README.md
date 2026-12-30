@@ -31,7 +31,7 @@ docker compose exec backend python manage.py import_study apps/reports/studies/t
 | Variable | Where | Method | Trees |
 |---|---|---|---|
 | DBH (from circumference, CAP/π) | Measurement `DBH` | tape | 100 |
-| Total height, crown base (trunk) height | `HT`, `TH` | laser hypsometer (Nikon Forestry Pro) | 91, 90 |
+| Total height, crown base (trunk) height | `HT`, `TH` | laser rangefinder (Nikon Forestry Pro) | 91, 90 |
 | Crown diameter N-S, E-W and their mean | `CDN`, `CDE`, `CD` | tape | 97 |
 | Internal damage, max. % of the section | `ID` | acoustic tomography (ArborSonic 3D) | 100 |
 | Transverse acoustic velocity | `AV` | acoustic tomography | 100 |
